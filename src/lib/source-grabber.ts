@@ -6,7 +6,7 @@ import {
   languageCode,
   LANGUAGES,
 } from "@/lib/languages";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/db/client";
 import {
   getTmdbDetails,
   pickTmdbTrailer,
@@ -973,8 +973,8 @@ const DEFAULT_REGISTRY_PROVIDERS = [
 ];
 
 export async function ensureDefaultProvidersInRegistry() {
-  const supabase = createAdminClient();
-  await supabase
+  const db = createAdminClient();
+  await db
     .from("sources")
     .upsert(DEFAULT_REGISTRY_PROVIDERS, {
       onConflict: "slug",
@@ -1073,8 +1073,8 @@ export async function autoDiscoverSourcesForMovie(
   movieId: string,
   preferredLanguage?: string | null,
 ): Promise<GrabbedSourceItem[]> {
-  const supabase = createAdminClient();
-  const { data: movie } = await supabase
+  const db = createAdminClient();
+  const { data: movie } = await db
     .from("movies")
     .select("id, title, original_title, slug, type, tmdb_id, imdb_id, trailer_url, metadata")
     .eq("id", movieId)
@@ -1084,7 +1084,7 @@ export async function autoDiscoverSourcesForMovie(
 
   await ensureDefaultProvidersInRegistry();
 
-  const { data: registry } = await supabase
+  const { data: registry } = await db
     .from("sources")
     .select("id, name, slug, type, base_url, is_active, notes")
     .eq("is_active", true);
@@ -1457,10 +1457,10 @@ export async function grabAndSaveMovieSources(
   rawInput: string,
   options?: { language?: string | null; autoDiscover?: boolean },
 ): Promise<{ count: number; newCount: number; labels: string[] }> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const collected: GrabbedSourceItem[] = [];
 
-  const { data: movieRow } = await supabase
+  const { data: movieRow } = await db
     .from("movies")
     .select("metadata,title,type,tmdb_id")
     .eq("id", movieId)
@@ -1514,8 +1514,8 @@ export async function grabAndSaveMovieSources(
   await ensureDefaultProvidersInRegistry();
 
   const [{ data: registryRows }, { data: existingRows }] = await Promise.all([
-    supabase.from("sources").select("id, slug"),
-    supabase.from("movie_sources").select("id, url").eq("movie_id", movieId),
+    db.from("sources").select("id, slug"),
+    db.from("movie_sources").select("id, url").eq("movie_id", movieId),
   ]);
 
   // Clean up any legacy offline gateway URLs stored on this movie
@@ -1528,7 +1528,7 @@ export async function grabAndSaveMovieSources(
     .map((row) => row.id as string);
 
   if (deadLegacyIds.length > 0) {
-    await supabase.from("movie_sources").delete().in("id", deadLegacyIds);
+    await db.from("movie_sources").delete().in("id", deadLegacyIds);
   }
 
   const existingUrls = new Set(
@@ -1559,7 +1559,7 @@ export async function grabAndSaveMovieSources(
 
   const newRows = rowsToUpsert.filter((row) => !existingUrls.has(row.url));
 
-  const { error } = await supabase
+  const { error } = await db
     .from("movie_sources")
     .upsert(rowsToUpsert, { onConflict: "movie_id,url" });
 

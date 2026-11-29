@@ -1,4 +1,4 @@
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/db/client";
 import { SPECIAL_CATEGORIES } from "@/lib/special-categories";
 import type {
   BrowseFilters,
@@ -57,8 +57,8 @@ const DEFAULT_SETTINGS: SiteSettings = {
 
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
-    const supabase = createAdminClient();
-    const { data } = await supabase
+    const db = createAdminClient();
+    const { data } = await db
       .from("site_settings")
       .select("key, value");
 
@@ -91,13 +91,13 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 }
 
 export async function getCategories(activeOnly = true): Promise<Category[]> {
-  const supabase = createAdminClient();
-  await supabase.from("categories").upsert(
+  const db = createAdminClient();
+  await db.from("categories").upsert(
     SPECIAL_CATEGORIES.map((category) => ({ ...category, is_active: true })),
     { onConflict: "slug", ignoreDuplicates: true },
   );
 
-  let query = supabase
+  let query = db
     .from("categories")
     .select("id, name, slug, description, image_url, sort_order, is_active")
     .order("sort_order", { ascending: true })
@@ -108,8 +108,8 @@ export async function getCategories(activeOnly = true): Promise<Category[]> {
 }
 
 export async function getGenres(): Promise<Genre[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("genres")
     .select("id, tmdb_id, name, slug")
     .order("name", { ascending: true });
@@ -119,10 +119,10 @@ export async function getGenres(): Promise<Genre[]> {
 export async function getGenresWithCounts(): Promise<
   (Genre & { count: number })[]
 > {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const [genresResult, linksResult] = await Promise.all([
-    supabase.from("genres").select("id, tmdb_id, name, slug").order("name"),
-    supabase.from("movie_genres").select("genre_id"),
+    db.from("genres").select("id, tmdb_id, name, slug").order("name"),
+    db.from("movie_genres").select("genre_id"),
   ]);
 
   const counts = new Map<string, number>();
@@ -136,8 +136,8 @@ export async function getGenresWithCounts(): Promise<
 }
 
 export async function getMovieYears(): Promise<number[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select("release_date")
     .eq("published", true)
@@ -154,8 +154,8 @@ export async function getMovieYears(): Promise<number[]> {
 }
 
 export async function getMovieCountries(): Promise<string[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select("metadata")
     .eq("published", true)
@@ -181,8 +181,8 @@ export async function getMovieCountries(): Promise<string[]> {
 export async function getMovieYearsWithCounts(): Promise<
   { year: number; count: number }[]
 > {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select("release_date")
     .eq("published", true)
@@ -204,8 +204,8 @@ export async function getMovieYearsWithCounts(): Promise<
 export async function getMovieCountriesWithCounts(): Promise<
   { country: string; count: number }[]
 > {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select("metadata")
     .eq("published", true)
@@ -234,8 +234,8 @@ export async function getMovieCountriesWithCounts(): Promise<
 }
 
 export async function getFeatured(limit = 5): Promise<Movie[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select(CARD_FIELDS)
     .eq("published", true)
@@ -246,7 +246,7 @@ export async function getFeatured(limit = 5): Promise<Movie[]> {
 
   if (data && data.length > 0) return data as unknown as Movie[];
 
-  const { data: fallback } = await supabase
+  const { data: fallback } = await db
     .from("movies")
     .select(CARD_FIELDS)
     .eq("published", true)
@@ -256,8 +256,8 @@ export async function getFeatured(limit = 5): Promise<Movie[]> {
 }
 
 export async function getTrending(limit = 12): Promise<Movie[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select(CARD_FIELDS)
     .eq("published", true)
@@ -268,8 +268,8 @@ export async function getTrending(limit = 12): Promise<Movie[]> {
 }
 
 export async function getUpcoming(limit = 12): Promise<Movie[]> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
+  const db = createAdminClient();
+  const { data, error } = await db
     .from("movies")
     .select(CARD_FIELDS)
     .eq("published", true)
@@ -282,8 +282,8 @@ export async function getUpcoming(limit = 12): Promise<Movie[]> {
 }
 
 export async function getLatest(limit = 12): Promise<Movie[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select(CARD_FIELDS)
     .eq("published", true)
@@ -293,8 +293,8 @@ export async function getLatest(limit = 12): Promise<Movie[]> {
 }
 
 export async function getTopRated(limit = 12): Promise<Movie[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select(CARD_FIELDS)
     .eq("published", true)
@@ -307,8 +307,8 @@ export async function getPopularByType(
   type: "movie" | "series",
   limit = 12,
 ): Promise<Movie[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select(CARD_FIELDS)
     .eq("published", true)
@@ -320,8 +320,8 @@ export async function getPopularByType(
 }
 
 export async function getAiringToday(limit = 12): Promise<Movie[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select(CARD_FIELDS)
     .eq("published", true)
@@ -332,8 +332,8 @@ export async function getAiringToday(limit = 12): Promise<Movie[]> {
 }
 
 export async function getNowPlaying(limit = 12): Promise<Movie[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select(CARD_FIELDS)
     .eq("published", true)
@@ -347,14 +347,14 @@ export async function getCategoriesWithMovies(
   limitPerCategory = 12,
 ): Promise<{ category: Category; movies: Movie[] }[]> {
   const categories = await getCategories();
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   const rows = await Promise.all(
     categories
       .slice(0, 6)
       .filter((category) => category.slug !== "latest-movies")
       .map(async (category) => {
-        const { data } = await supabase
+        const { data } = await db
           .from("movies")
           .select(CARD_FIELDS)
           .eq("published", true)
@@ -371,8 +371,8 @@ export async function getCategoriesWithMovies(
 export async function getMovieBySlug(
   slug: string,
 ): Promise<MovieWithTaxonomy | null> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select(
       `*, category:categories(id, name, slug, description, image_url, sort_order, is_active), movie_genres(genres(id, tmdb_id, name, slug))`,
@@ -392,8 +392,8 @@ export async function getMovieBySlug(
 }
 
 export async function getMovieSources(movieId: string): Promise<MovieSource[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movie_sources")
     .select(
       "id, movie_id, source_id, label, url, type, quality, language, priority, is_active",
@@ -408,12 +408,12 @@ export async function getRelatedMovies(
   movie: MovieWithTaxonomy,
   limit = 12,
 ): Promise<Movie[]> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const genreIds = movie.genres.map((genre) => genre.id);
   const ids = new Set<string>();
 
   if (genreIds.length > 0) {
-    const { data: links } = await supabase
+    const { data: links } = await db
       .from("movie_genres")
       .select("movie_id")
       .in("genre_id", genreIds)
@@ -423,7 +423,7 @@ export async function getRelatedMovies(
   }
 
   if (ids.size > 0) {
-    const { data } = await supabase
+    const { data } = await db
       .from("movies")
       .select(CARD_FIELDS)
       .eq("published", true)
@@ -433,7 +433,7 @@ export async function getRelatedMovies(
     if (data && data.length > 0) return data as unknown as Movie[];
   }
 
-  const { data } = await supabase
+  const { data } = await db
     .from("movies")
     .select(CARD_FIELDS)
     .eq("published", true)
@@ -451,8 +451,8 @@ export interface BrowseResult {
 }
 
 export async function getCastMember(id: number) {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select("metadata")
     .eq("published", true)
@@ -482,20 +482,20 @@ export async function browseMovies(
   filters: BrowseFilters,
   perPage = 24,
 ): Promise<BrowseResult> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const page = Math.max(1, Number(filters.page) || 1);
 
   let restrictedIds: string[] | null = null;
 
   if (filters.genre) {
-    const { data: genre } = await supabase
+    const { data: genre } = await db
       .from("genres")
       .select("id")
       .eq("slug", filters.genre)
       .maybeSingle();
     if (!genre) return { movies: [], count: 0, page, perPage };
 
-    const { data: links } = await supabase
+    const { data: links } = await db
       .from("movie_genres")
       .select("movie_id")
       .eq("genre_id", genre.id)
@@ -508,7 +508,7 @@ export async function browseMovies(
 
   let categoryId: string | null = null;
   if (filters.category) {
-    const { data: category } = await supabase
+    const { data: category } = await db
       .from("categories")
       .select("id")
       .eq("slug", filters.category)
@@ -520,8 +520,8 @@ export async function browseMovies(
   if (filters.country) {
     const country = filters.country.trim();
     const [byCountry, byCountries] = await Promise.all([
-      supabase.from("movies").select("id").eq("metadata->>country", country),
-      supabase
+      db.from("movies").select("id").eq("metadata->>country", country),
+      db
         .from("movies")
         .select("id")
         .contains("metadata", { countries: [country] }),
@@ -541,7 +541,7 @@ export async function browseMovies(
   }
 
   if (filters.cast && /^\d+$/.test(filters.cast)) {
-    const { data: castLinks } = await supabase
+    const { data: castLinks } = await db
       .from("movies")
       .select("id")
       .eq("published", true)
@@ -557,7 +557,7 @@ export async function browseMovies(
     }
   }
 
-  let query = supabase
+  let query = db
     .from("movies")
     .select(CARD_FIELDS, { count: "exact" })
     .eq("published", true);
@@ -645,7 +645,7 @@ export async function browseMovies(
 }
 
 export async function getAdminStats() {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const [
     movies,
     published,
@@ -656,17 +656,17 @@ export async function getAdminStats() {
     viewCounts,
     recent,
   ] = await Promise.all([
-      supabase.from("movies").select("id", { count: "exact", head: true }),
-      supabase
+      db.from("movies").select("id", { count: "exact", head: true }),
+      db
         .from("movies")
         .select("id", { count: "exact", head: true })
         .eq("published", true),
-      supabase.from("categories").select("id", { count: "exact", head: true }),
-      supabase.from("genres").select("id", { count: "exact", head: true }),
-      supabase.from("sources").select("id", { count: "exact", head: true }),
-      supabase.from("profiles").select("id", { count: "exact", head: true }),
-      supabase.from("movies").select("view_count").limit(5000),
-      supabase
+      db.from("categories").select("id", { count: "exact", head: true }),
+      db.from("genres").select("id", { count: "exact", head: true }),
+      db.from("sources").select("id", { count: "exact", head: true }),
+      db.from("profiles").select("id", { count: "exact", head: true }),
+      db.from("movies").select("view_count").limit(5000),
+      db
         .from("movies")
         .select("id, slug, title, poster_url, type, published, created_at")
         .order("created_at", { ascending: false })
@@ -718,27 +718,27 @@ export interface ViewReportData {
 }
 
 export async function getViewReport(): Promise<ViewReportData> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const dayMs = 24 * 60 * 60 * 1000;
   const now = new Date();
   const since7 = new Date(now.getTime() - 7 * dayMs);
   const since30 = new Date(now.getTime() - 30 * dayMs);
 
   const [moviesResult, eventsResult, upcomingResult] = await Promise.all([
-    supabase
+    db
       .from("movies")
       .select(
         "id, title, slug, poster_url, type, view_count, published, featured, trending, category:categories(name)",
       )
       .order("view_count", { ascending: false })
       .limit(5000),
-    supabase
+    db
       .from("movie_view_events")
       .select("movie_id, viewed_at")
       .gte("viewed_at", since30.toISOString())
       .order("viewed_at", { ascending: false })
       .limit(20000),
-    supabase.from("movies").select("id").eq("upcoming", true).limit(5000),
+    db.from("movies").select("id").eq("upcoming", true).limit(5000),
   ]);
 
   const upcomingIds = new Set(
@@ -837,11 +837,11 @@ export async function getAdminMovies(filters: {
   type?: string;
   page?: number;
 }): Promise<BrowseResult> {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const page = Math.max(1, Number(filters.page) || 1);
   const perPage = 30;
 
-  let query = supabase
+  let query = db
     .from("movies")
     .select(`${CARD_FIELDS}, category:categories(name)`, { count: "exact" });
 
@@ -859,7 +859,7 @@ export async function getAdminMovies(filters: {
 
   const [result, upcomingResult] = await Promise.all([
     query,
-    supabase.from("movies").select("id").eq("upcoming", true).limit(5000),
+    db.from("movies").select("id").eq("upcoming", true).limit(5000),
   ]);
   const upcomingIds = new Set(
     (upcomingResult.data || []).map((row) => row.id as string),
@@ -879,8 +879,8 @@ export async function getAdminMovies(filters: {
 export async function getAdminMovieById(
   id: string,
 ): Promise<MovieWithTaxonomy | null> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select(
       `*, category:categories(id, name, slug, description, image_url, sort_order, is_active), movie_genres(genres(id, tmdb_id, name, slug))`,
@@ -890,7 +890,7 @@ export async function getAdminMovieById(
 
   if (!data) return null;
 
-  const { data: sources } = await supabase
+  const { data: sources } = await db
     .from("movie_sources")
     .select(
       "id, movie_id, source_id, label, url, type, quality, language, priority, is_active",
@@ -908,8 +908,8 @@ export async function getAdminMovieById(
 export async function getSources(): Promise<
   (import("@/lib/types").Source)[]
 > {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("sources")
     .select("id, name, slug, type, base_url, region, is_active, notes")
     .order("name");
@@ -917,8 +917,8 @@ export async function getSources(): Promise<
 }
 
 export async function getMovieGenres(movieId: string): Promise<string[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movie_genres")
     .select("genre_id")
     .eq("movie_id", movieId);

@@ -25,10 +25,10 @@ export default async function AdminSettingsPage({
 }) {
   const params = await searchParams;
   const settings = await getSiteSettings();
-  const bucket = process.env.SUPABASE_STORAGE_BUCKET || "cinewood";
-  const schema = process.env.NEXT_PUBLIC_SUPABASE_SCHEMA || "cinewood";
+  const bucket = process.env.S3_BUCKET || "cinewood";
+  const schema = process.env.DB_SCHEMA || "cinewood";
   const hasTmdb = tmdbConfigured();
-  const hasServiceKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const hasDatabaseUrl = Boolean(process.env.DATABASE_URL);
   const hasAdminApiKey = Boolean(process.env.ADMIN_API_KEY);
 
   return (
@@ -188,9 +188,9 @@ export default async function AdminSettingsPage({
                   icon: HardDrive,
                 },
                 {
-                  label: "Service role key",
-                  value: hasServiceKey ? "Configured" : "Missing",
-                  ok: hasServiceKey,
+                  label: "Database URL",
+                  value: hasDatabaseUrl ? "Configured" : "Missing",
+                  ok: hasDatabaseUrl,
                   icon: KeyRound,
                 },
                 {

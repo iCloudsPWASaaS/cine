@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/db/client";
 
 export async function updateSettingsAction(formData: FormData) {
   await requireAdmin();
@@ -30,8 +30,8 @@ export async function updateSettingsAction(formData: FormData) {
     region: String(formData.get("region") || "BD").toUpperCase(),
   };
 
-  const supabase = createAdminClient();
-  const { error } = await supabase.from("site_settings").upsert(
+  const db = createAdminClient();
+  const { error } = await db.from("site_settings").upsert(
     [
       { key: "site", value: site },
       { key: "player", value: player },

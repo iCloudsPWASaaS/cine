@@ -2,7 +2,7 @@ import { ADULT_GENRE } from "@/lib/genres";
 import { canonicalLanguage } from "@/lib/languages";
 import { slugify } from "@/lib/utils";
 import { getSiteSettings } from "@/lib/queries";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/db/client";
 import {
   getTmdbDetails,
   pickTmdbTrailer,
@@ -21,12 +21,12 @@ interface ImportInput {
 }
 
 async function uniqueSlug(base: string, mediaType: string, tmdbId: number) {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const root = slugify(base) || `${mediaType}-${tmdbId}`;
   let candidate = root;
 
   for (let attempt = 1; attempt <= 8; attempt += 1) {
-    const { data } = await supabase
+    const { data } = await db
       .from("movies")
       .select("id, tmdb_id, type")
       .eq("slug", candidate)
@@ -46,10 +46,10 @@ async function resolveCategory(
   categoryId?: string | null,
   primaryGenre?: string | null,
 ) {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
 
   if (categoryId) {
-    const { data } = await supabase
+    const { data } = await db
       .from("categories")
       .select("id")
       .eq("id", categoryId)
@@ -60,14 +60,14 @@ async function resolveCategory(
   if (primaryGenre) {
     const genreSlug = slugify(primaryGenre);
     if (genreSlug) {
-      const { data: bySlug } = await supabase
+      const { data: bySlug } = await db
         .from("categories")
         .select("id")
         .eq("slug", genreSlug)
         .maybeSingle();
       if (bySlug) return bySlug.id as string;
 
-      const { data: byName } = await supabase
+      const { data: byName } = await db
         .from("categories")
         .select("id")
         .ilike("name", primaryGenre)
@@ -76,14 +76,14 @@ async function resolveCategory(
     }
   }
 
-  const { data: latest } = await supabase
+  const { data: latest } = await db
     .from("categories")
     .select("id")
     .eq("slug", "latest-movies")
     .maybeSingle();
   if (latest) return latest.id as string;
 
-  const { data: first } = await supabase
+  const { data: first } = await db
     .from("categories")
     .select("id")
     .order("sort_order")
@@ -93,8 +93,8 @@ async function resolveCategory(
 }
 
 async function ensureAdultGenre() {
-  const supabase = createAdminClient();
-  const { data: existing } = await supabase
+  const db = createAdminClient();
+  const { data: existing } = await db
     .from("genres")
     .select("id")
     .eq("slug", ADULT_GENRE.slug)
@@ -102,7 +102,7 @@ async function ensureAdultGenre() {
 
   if (existing) return existing.id as string;
 
-  const { data: created, error } = await supabase
+  const { data: created, error } = await db
     .from("genres")
     .insert({
       tmdb_id: null,
@@ -114,7 +114,7 @@ async function ensureAdultGenre() {
 
   if (!error && created) return created.id as string;
 
-  const { data: retry } = await supabase
+  const { data: retry } = await db
     .from("genres")
     .select("id")
     .eq("slug", ADULT_GENRE.slug)
@@ -123,7 +123,7 @@ async function ensureAdultGenre() {
 }
 
 async function upsertGenres(details: TmdbDetails) {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const ids: string[] = [];
 
   for (const genre of details.genres || []) {
@@ -131,7 +131,7 @@ async function upsertGenres(details: TmdbDetails) {
     const slug = slugify(genre.name);
     let genreId: string | null = null;
 
-    const { data: byTmdb } = await supabase
+    const { data: byTmdb } = await db
       .from("genres")
       .select("id")
       .eq("tmdb_id", genre.id)
@@ -140,7 +140,7 @@ async function upsertGenres(details: TmdbDetails) {
     if (byTmdb) {
       genreId = byTmdb.id;
     } else {
-      const { data: bySlug } = await supabase
+      const { data: bySlug } = await db
         .from("genres")
         .select("id, tmdb_id")
         .eq("slug", slug)
@@ -149,23 +149,23 @@ async function upsertGenres(details: TmdbDetails) {
       if (bySlug) {
         genreId = bySlug.id;
         if (!bySlug.tmdb_id) {
-          await supabase.from("genres").update({ tmdb_id: genre.id }).eq("id", bySlug.id);
+          await db.from("genres").update({ tmdb_id: genre.id }).eq("id", bySlug.id);
         }
       } else {
-        const { data: created, error } = await supabase
+        const { data: created, error } = await db
           .from("genres")
           .insert({ tmdb_id: genre.id, name: genre.name, slug })
           .select("id")
           .single();
         if (error) {
-          const { data: retry } = await supabase
+          const { data: retry } = await db
             .from("genres")
             .select("id")
             .eq("slug", slug)
             .maybeSingle();
           genreId = retry?.id || null;
         } else {
-          genreId = created.id;
+          genreId = created?.id || null;
         }
       }
     }
@@ -188,7 +188,7 @@ export async function importMovieFromTmdb(input: ImportInput) {
     input.region || process.env.TMDB_REGION || settings.tmdb.region || "BD";
 
   const details = await getTmdbDetails(mediaType, tmdbId);
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const tmdbKey = mediaType === "tv" ? -tmdbId : tmdbId;
 
   const title =
@@ -207,7 +207,7 @@ export async function importMovieFromTmdb(input: ImportInput) {
     ? `https://www.youtube.com/embed/${trailer.key}`
     : null;
 
-  const { data: existing } = await supabase
+  const { data: existing } = await db
     .from("movies")
     .select("id, slug, category_id")
     .eq("tmdb_id", tmdbKey)
@@ -299,7 +299,7 @@ export async function importMovieFromTmdb(input: ImportInput) {
     metadata,
   };
 
-  const { data: saved, error } = await supabase
+  const { data: saved, error } = await db
     .from("movies")
     .upsert(payload, { onConflict: "tmdb_id" })
     .select("id, slug")
@@ -310,9 +310,9 @@ export async function importMovieFromTmdb(input: ImportInput) {
   }
 
   const genreIds = await upsertGenres(details);
-  await supabase.from("movie_genres").delete().eq("movie_id", saved.id);
+  await db.from("movie_genres").delete().eq("movie_id", saved.id);
   if (genreIds.length > 0) {
-    await supabase.from("movie_genres").insert(
+    await db.from("movie_genres").insert(
       genreIds.map((genreId) => ({ movie_id: saved.id, genre_id: genreId })),
     );
   }
@@ -355,7 +355,7 @@ export async function importMovieFromTmdb(input: ImportInput) {
   }
 
   if (sources.length > 0) {
-    await supabase
+    await db
       .from("movie_sources")
       .upsert(sources, { onConflict: "movie_id,url", ignoreDuplicates: true });
   }

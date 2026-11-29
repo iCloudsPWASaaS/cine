@@ -8,7 +8,7 @@ import {
   ensureDefaultProvidersInRegistry,
   grabAndSaveMovieSources,
 } from "@/lib/source-grabber";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/db/client";
 import type { MovieMetadata, MovieSubtitle } from "@/lib/types";
 import {
   detectSourceProvider,
@@ -32,12 +32,12 @@ function done(path: string, message: string): never {
 }
 
 async function uniqueSlug(base: string, excludeId?: string) {
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const root = slugify(base) || `title-${Date.now().toString(36)}`;
   let candidate = root;
 
   for (let attempt = 1; attempt <= 10; attempt += 1) {
-    const { data } = await supabase
+    const { data } = await db
       .from("movies")
       .select("id")
       .eq("slug", candidate)
@@ -50,9 +50,9 @@ async function uniqueSlug(base: string, excludeId?: string) {
 }
 
 async function hasUpcomingColumn(
-  supabase: ReturnType<typeof createAdminClient>,
+  db: ReturnType<typeof createAdminClient>,
 ) {
-  const { error } = await supabase.from("movies").select("upcoming").limit(1);
+  const { error } = await db.from("movies").select("upcoming").limit(1);
   return !error;
 }
 
@@ -114,12 +114,12 @@ export async function createMovieAction(formData: FormData) {
     fail(back, error instanceof Error ? error.message : "Invalid form data.");
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const payload = { ...parsed.payload };
-  if (!(await hasUpcomingColumn(supabase))) {
+  if (!(await hasUpcomingColumn(db))) {
     delete (payload as { upcoming?: boolean }).upcoming;
   }
-  const { data: saved, error } = await supabase
+  const { data: saved, error } = await db
     .from("movies")
     .insert({ ...payload, metadata: { manual: true } })
     .select("id, slug")
@@ -128,7 +128,7 @@ export async function createMovieAction(formData: FormData) {
   if (error || !saved) fail(back, error?.message || "Could not create movie.");
 
   if (parsed.genreIds.length > 0) {
-    await supabase.from("movie_genres").insert(
+    await db.from("movie_genres").insert(
       parsed.genreIds.map((genreId) => ({
         movie_id: saved.id,
         genre_id: genreId,
@@ -137,7 +137,7 @@ export async function createMovieAction(formData: FormData) {
   }
 
   if (parsed.payload.trailer_url) {
-    await supabase.from("movie_sources").insert({
+    await db.from("movie_sources").insert({
       movie_id: saved.id,
       label: "Official Trailer",
       url: parsed.payload.trailer_url,
@@ -165,21 +165,21 @@ export async function updateMovieAction(formData: FormData) {
     fail(back, error instanceof Error ? error.message : "Invalid form data.");
   }
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   const payload = { ...parsed.payload };
-  if (!(await hasUpcomingColumn(supabase))) {
+  if (!(await hasUpcomingColumn(db))) {
     delete (payload as { upcoming?: boolean }).upcoming;
   }
-  const { error } = await supabase
+  const { error } = await db
     .from("movies")
     .update(payload)
     .eq("id", id);
 
   if (error) fail(back, error.message);
 
-  await supabase.from("movie_genres").delete().eq("movie_id", id);
+  await db.from("movie_genres").delete().eq("movie_id", id);
   if (parsed.genreIds.length > 0) {
-    await supabase.from("movie_genres").insert(
+    await db.from("movie_genres").insert(
       parsed.genreIds.map((genreId) => ({
         movie_id: id,
         genre_id: genreId,
@@ -196,8 +196,8 @@ export async function deleteMovieAction(formData: FormData) {
   const id = text(formData, "id");
   if (!id) fail("/admin/movies", "Missing movie id.");
 
-  const supabase = createAdminClient();
-  const { error } = await supabase.from("movies").delete().eq("id", id);
+  const db = createAdminClient();
+  const { error } = await db.from("movies").delete().eq("id", id);
   if (error) fail(`/admin/movies/${id}`, error.message);
 
   revalidateAll();
@@ -217,11 +217,11 @@ export async function toggleMovieFieldAction(formData: FormData) {
     fail(back, "Invalid field.");
   }
 
-  const supabase = createAdminClient();
-  if (field === "upcoming" && !(await hasUpcomingColumn(supabase))) {
+  const db = createAdminClient();
+  if (field === "upcoming" && !(await hasUpcomingColumn(db))) {
     fail(back, "Run the database setup to enable upcoming titles.");
   }
-  const { error } = await supabase
+  const { error } = await db
     .from("movies")
     .update({ [field]: value })
     .eq("id", id);
@@ -257,12 +257,12 @@ export async function addMovieSourceAction(formData: FormData) {
       : detected?.type || "embed";
   if (!ALLOWED_TYPES.includes(type)) fail(back, "Invalid source type.");
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   let sourceId = text(formData, "source_id") || null;
 
   if (!sourceId && detected?.slug) {
     await ensureDefaultProvidersInRegistry();
-    const { data: reg } = await supabase
+    const { data: reg } = await db
       .from("sources")
       .select("id")
       .eq("slug", detected.slug)
@@ -270,7 +270,7 @@ export async function addMovieSourceAction(formData: FormData) {
     if (reg?.id) sourceId = reg.id as string;
   }
 
-  const { error } = await supabase.from("movie_sources").upsert(
+  const { error } = await db.from("movie_sources").upsert(
     {
       movie_id: movieId,
       source_id: sourceId,
@@ -336,8 +336,8 @@ export async function deleteMovieSourceAction(formData: FormData) {
   const back = movieId ? `/admin/movies/${movieId}` : "/admin/movies";
   if (!id) fail(back, "Missing source id.");
 
-  const supabase = createAdminClient();
-  const { error } = await supabase.from("movie_sources").delete().eq("id", id);
+  const db = createAdminClient();
+  const { error } = await db.from("movie_sources").delete().eq("id", id);
   if (error) fail(back, error.message);
   revalidateAll();
   done(back, "Source removed.");
@@ -351,8 +351,8 @@ export async function toggleMovieSourceAction(formData: FormData) {
   const back = movieId ? `/admin/movies/${movieId}` : "/admin/movies";
   if (!id) fail(back, "Missing source id.");
 
-  const supabase = createAdminClient();
-  const { error } = await supabase
+  const db = createAdminClient();
+  const { error } = await db
     .from("movie_sources")
     .update({ is_active: active })
     .eq("id", id);
@@ -371,14 +371,14 @@ async function saveSubtitleList(
   movieId: string,
   subtitles: MovieSubtitle[],
 ): Promise<{ error: string | null; slug?: string }> {
-  const supabase = createAdminClient();
-  const { data: movie } = await supabase
+  const db = createAdminClient();
+  const { data: movie } = await db
     .from("movies")
     .select("slug, metadata")
     .eq("id", movieId)
     .maybeSingle();
   const metadata = (movie?.metadata || {}) as MovieMetadata;
-  const { error } = await supabase
+  const { error } = await db
     .from("movies")
     .update({ metadata: { ...metadata, subtitles } })
     .eq("id", movieId);
@@ -395,8 +395,8 @@ export async function addMovieSubtitleAction(formData: FormData) {
   const url = text(formData, "url");
   if (!label || !url) fail(back, "Subtitle label and URL are required.");
 
-  const supabase = createAdminClient();
-  const { data: movie } = await supabase
+  const db = createAdminClient();
+  const { data: movie } = await db
     .from("movies")
     .select("metadata")
     .eq("id", movieId)
@@ -422,8 +422,8 @@ export async function toggleMovieSubtitleAction(formData: FormData) {
   const id = text(formData, "id");
   if (!movieId || !id) fail(back, "Missing subtitle id.");
 
-  const supabase = createAdminClient();
-  const { data: movie } = await supabase
+  const db = createAdminClient();
+  const { data: movie } = await db
     .from("movies")
     .select("metadata")
     .eq("id", movieId)
@@ -444,8 +444,8 @@ export async function deleteMovieSubtitleAction(formData: FormData) {
   const id = text(formData, "id");
   if (!movieId || !id) fail(back, "Missing subtitle id.");
 
-  const supabase = createAdminClient();
-  const { data: movie } = await supabase
+  const db = createAdminClient();
+  const { data: movie } = await db
     .from("movies")
     .select("metadata")
     .eq("id", movieId)
@@ -468,8 +468,8 @@ export async function setMovieSourceLanguageAction(formData: FormData) {
   if (!id) fail(back, "Missing source id.");
 
   const language = canonicalLanguage(rawLanguage) || null;
-  const supabase = createAdminClient();
-  const { error } = await supabase
+  const db = createAdminClient();
+  const { error } = await db
     .from("movie_sources")
     .update({ language })
     .eq("id", id);

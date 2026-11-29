@@ -46,7 +46,7 @@ export default async function AdminDashboardPage() {
     getSiteSettings(),
   ]);
   const hasTmdb = tmdbConfigured();
-  const bucket = process.env.SUPABASE_STORAGE_BUCKET || "cinewood";
+  const bucket = process.env.S3_BUCKET || "cinewood";
 
   return (
     <div>

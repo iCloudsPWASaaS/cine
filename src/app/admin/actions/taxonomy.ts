@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/db/client";
 import { slugify } from "@/lib/utils";
 
 function text(formData: FormData, key: string) {
@@ -32,8 +32,8 @@ export async function createCategoryAction(formData: FormData) {
   const slug = slugify(text(formData, "slug") || name);
   if (!slug) fail(path, "Category slug is required.");
 
-  const supabase = createAdminClient();
-  const { error } = await supabase.from("categories").insert({
+  const db = createAdminClient();
+  const { error } = await db.from("categories").insert({
     name,
     slug,
     description: text(formData, "description") || null,
@@ -57,8 +57,8 @@ export async function updateCategoryAction(formData: FormData) {
   if (!name) fail(path, "Category name is required.");
   const slug = slugify(text(formData, "slug") || name);
 
-  const supabase = createAdminClient();
-  const { error } = await supabase
+  const db = createAdminClient();
+  const { error } = await db
     .from("categories")
     .update({
       name,
@@ -81,8 +81,8 @@ export async function deleteCategoryAction(formData: FormData) {
   const id = text(formData, "id");
   if (!id) fail(path, "Missing category id.");
 
-  const supabase = createAdminClient();
-  const { error } = await supabase.from("categories").delete().eq("id", id);
+  const db = createAdminClient();
+  const { error } = await db.from("categories").delete().eq("id", id);
   if (error) fail(path, error.message);
   revalidateAdmin(path);
   done(path, "Category deleted.");
@@ -94,8 +94,8 @@ export async function createGenreAction(formData: FormData) {
   const name = text(formData, "name");
   if (!name) fail(path, "Genre name is required.");
 
-  const supabase = createAdminClient();
-  const { error } = await supabase.from("genres").insert({
+  const db = createAdminClient();
+  const { error } = await db.from("genres").insert({
     name,
     slug: slugify(text(formData, "slug") || name),
     tmdb_id: Number(formData.get("tmdb_id")) || null,
@@ -115,8 +115,8 @@ export async function updateGenreAction(formData: FormData) {
   const name = text(formData, "name");
   if (!name) fail(path, "Genre name is required.");
 
-  const supabase = createAdminClient();
-  const { error } = await supabase
+  const db = createAdminClient();
+  const { error } = await db
     .from("genres")
     .update({
       name,
@@ -136,8 +136,8 @@ export async function deleteGenreAction(formData: FormData) {
   const id = text(formData, "id");
   if (!id) fail(path, "Missing genre id.");
 
-  const supabase = createAdminClient();
-  const { error } = await supabase.from("genres").delete().eq("id", id);
+  const db = createAdminClient();
+  const { error } = await db.from("genres").delete().eq("id", id);
   if (error) fail(path, error.message);
   revalidateAdmin(path);
   done(path, "Genre deleted.");
@@ -149,8 +149,8 @@ export async function createSourceAction(formData: FormData) {
   const name = text(formData, "name");
   if (!name) fail(path, "Source name is required.");
 
-  const supabase = createAdminClient();
-  const { error } = await supabase.from("sources").insert({
+  const db = createAdminClient();
+  const { error } = await db.from("sources").insert({
     name,
     slug: slugify(text(formData, "slug") || name),
     type: text(formData, "type") || "embed",
@@ -170,8 +170,8 @@ export async function updateSourceAction(formData: FormData) {
   const id = text(formData, "id");
   if (!id) fail(path, "Missing source id.");
 
-  const supabase = createAdminClient();
-  const { error } = await supabase
+  const db = createAdminClient();
+  const { error } = await db
     .from("sources")
     .update({
       name: text(formData, "name"),
@@ -194,8 +194,8 @@ export async function deleteSourceAction(formData: FormData) {
   const id = text(formData, "id");
   if (!id) fail(path, "Missing source id.");
 
-  const supabase = createAdminClient();
-  const { error } = await supabase.from("sources").delete().eq("id", id);
+  const db = createAdminClient();
+  const { error } = await db.from("sources").delete().eq("id", id);
   if (error) fail(path, error.message);
   done(path, "Source deleted.");
 }

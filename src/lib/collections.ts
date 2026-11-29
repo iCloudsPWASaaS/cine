@@ -1,4 +1,4 @@
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/db/client";
 import { getTmdbMovieCollection, tmdbConfigured, tmdbImage } from "@/lib/tmdb";
 import type {
   Movie,
@@ -37,7 +37,7 @@ async function syncCollectionMetadata(rows: CollectionMovieRow[]) {
     .slice(0, SYNC_LIMIT);
   if (pending.length === 0) return;
 
-  const supabase = createAdminClient();
+  const db = createAdminClient();
   for (let index = 0; index < pending.length; index += SYNC_CONCURRENCY) {
     const chunk = pending.slice(index, index + SYNC_CONCURRENCY);
     await Promise.all(
@@ -51,7 +51,7 @@ async function syncCollectionMetadata(rows: CollectionMovieRow[]) {
             collection_checked: true,
           };
           row.metadata = metadata;
-          await supabase
+          await db
             .from("movies")
             .update({ metadata })
             .eq("id", row.id);
@@ -82,8 +82,8 @@ function collectionYears(movies: Movie[]): string {
 }
 
 export async function getCollections(): Promise<MovieCollection[]> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db
     .from("movies")
     .select(
       "id,slug,title,type,poster_url,backdrop_url,release_date,vote_average,tmdb_id,metadata",

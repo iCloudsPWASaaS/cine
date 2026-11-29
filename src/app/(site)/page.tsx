@@ -4,7 +4,6 @@ import {
   CalendarDays,
   Clapperboard,
   Film,
-  Flame,
   Layers3,
   Star,
   TrendingUp,
@@ -22,7 +21,6 @@ import {
   getCategoriesWithMovies,
   getFeatured,
   getLatest,
-  getNowPlaying,
   getPopularByType,
   getTopRated,
   getTrending,
@@ -42,7 +40,6 @@ export default async function HomePage() {
     categoryRows,
     popularMovies,
     popularSeries,
-    nowPlaying,
     categories,
   ] = await Promise.all([
     getFeatured(6),
@@ -53,7 +50,6 @@ export default async function HomePage() {
     getCategoriesWithMovies(12),
     getPopularByType("movie", 12),
     getPopularByType("series", 12),
-    getNowPlaying(12),
     getCategories(),
   ]);
 
@@ -111,15 +107,6 @@ export default async function HomePage() {
         <WatchlistRow />
 
         <SpecialCategorySection categories={specialCategories} />
-
-        <MovieRow
-          title="Hot Today"
-          eyebrow="Popular right now"
-          movies={nowPlaying.length > 0 ? nowPlaying : fallback}
-          href="/now-playing"
-          icon={Flame}
-          accent="orange"
-        />
 
         <MovieRow
           title="Popular Movies"

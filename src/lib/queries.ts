@@ -350,16 +350,19 @@ export async function getCategoriesWithMovies(
   const supabase = createAdminClient();
 
   const rows = await Promise.all(
-    categories.slice(0, 6).map(async (category) => {
-      const { data } = await supabase
-        .from("movies")
-        .select(CARD_FIELDS)
-        .eq("published", true)
-        .eq("category_id", category.id)
-        .order("created_at", { ascending: false })
-        .limit(limitPerCategory);
-      return { category, movies: (data || []) as unknown as Movie[] };
-    }),
+    categories
+      .slice(0, 6)
+      .filter((category) => category.slug !== "latest-movies")
+      .map(async (category) => {
+        const { data } = await supabase
+          .from("movies")
+          .select(CARD_FIELDS)
+          .eq("published", true)
+          .eq("category_id", category.id)
+          .order("created_at", { ascending: false })
+          .limit(limitPerCategory);
+        return { category, movies: (data || []) as unknown as Movie[] };
+      }),
   );
 
   return rows.filter((row) => row.movies.length > 0);

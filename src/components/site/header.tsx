@@ -99,7 +99,6 @@ function CategoriesDropdown({
         slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
       }));
   const specialLinks = items.filter((item) => isSpecialCategory(item.slug));
-  const regularLinks = items.filter((item) => !isSpecialCategory(item.slug));
 
   useEffect(() => {
     if (!open) return;
@@ -129,52 +128,17 @@ function CategoriesDropdown({
       </button>
       {open ? (
         <div className="absolute left-1/2 top-full z-50 w-[560px] -translate-x-1/2 rounded-xl border border-white/10 bg-site-panel/98 p-5 shadow-2xl backdrop-blur-xl">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand">
-            Categories
-          </p>
-          <h3 className="mt-1 text-xl font-bold tracking-tight text-white">
-            MOVIES
-          </h3>
-          <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1">
-            {regularLinks.map((item) => (
+          <div className="grid grid-cols-2 gap-2">
+            {specialLinks.map((item) => (
               <Link
                 key={item.slug}
                 href={`/movies?category=${item.slug}`}
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-2 rounded-md px-2 py-2 text-xs font-medium text-site-muted transition hover:bg-white/10 hover:text-white"
+                className="rounded-md border border-gold/25 bg-gold/[0.07] px-2 py-2 text-xs font-semibold text-gold transition hover:border-gold/60 hover:bg-gold/15"
               >
-                <span className="h-1 w-1 rounded-full bg-brand" />
                 {item.name}
               </Link>
             ))}
-          </div>
-          {specialLinks.length > 0 ? (
-            <div className="mt-4 border-t border-white/10 pt-3">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
-                Special categories
-              </p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {specialLinks.map((item) => (
-                  <Link
-                    key={item.slug}
-                    href={`/movies?category=${item.slug}`}
-                    onClick={() => setOpen(false)}
-                    className="rounded-md border border-gold/25 bg-gold/[0.07] px-2 py-2 text-xs font-semibold text-gold transition hover:border-gold/60 hover:bg-gold/15"
-                  >
-                    {item.name}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ) : null}
-          <div className="mt-4 border-t border-white/10 pt-3">
-            <Link
-              href="/movies"
-              onClick={() => setOpen(false)}
-              className="text-[11px] font-bold uppercase tracking-[0.12em] text-brand transition hover:text-white"
-            >
-              View all movies →
-            </Link>
           </div>
         </div>
       ) : null}
@@ -281,9 +245,6 @@ export function Header({
       }));
   const specialLinks = categoryLinks.filter((item) =>
     isSpecialCategory(item.slug),
-  );
-  const regularLinks = categoryLinks.filter(
-    (item) => !isSpecialCategory(item.slug),
   );
   const menuGenres = genres.some((genre) => genre.slug === ADULT_GENRE.slug)
     ? genres
@@ -399,40 +360,21 @@ export function Header({
                 </Link>
               ))}
             </nav>
-            <p className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.1em] text-site-dim">
+            <p className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.1em] text-gold">
               Categories
             </p>
             <div className="flex flex-wrap gap-2 px-3 pb-3">
-              {regularLinks.map((item) => (
+              {specialLinks.map((item) => (
                 <Link
                   key={item.slug}
                   href={`/movies?category=${item.slug}`}
                   onClick={() => setMobileOpen(false)}
-                  className="rounded-md border border-brand/20 bg-brand/10 px-2.5 py-1 text-xs text-brand"
+                  className="rounded-md border border-gold/25 bg-gold/10 px-2.5 py-1 text-xs text-gold"
                 >
                   {item.name}
                 </Link>
               ))}
             </div>
-            {specialLinks.length > 0 ? (
-              <>
-                <p className="px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.1em] text-gold">
-                  Special categories
-                </p>
-                <div className="flex flex-wrap gap-2 px-3 pb-3">
-                  {specialLinks.map((item) => (
-                    <Link
-                      key={item.slug}
-                      href={`/movies?category=${item.slug}`}
-                      onClick={() => setMobileOpen(false)}
-                      className="rounded-md border border-gold/25 bg-gold/10 px-2.5 py-1 text-xs text-gold"
-                    >
-                      {item.name}
-                    </Link>
-                  ))}
-                </div>
-              </>
-            ) : null}
             <p className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.1em] text-site-dim">
               Browse
             </p>

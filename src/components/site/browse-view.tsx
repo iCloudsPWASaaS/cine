@@ -18,7 +18,6 @@ interface BrowseViewProps {
   heading?: string;
   description?: string;
   hideFilters?: boolean;
-  showCount?: boolean;
 }
 
 function param(value: string | string[] | undefined) {
@@ -38,7 +37,6 @@ export async function BrowseView({
   heading,
   description,
   hideFilters = false,
-  showCount = true,
 }: BrowseViewProps) {
   const q = param(searchParams.q).trim();
   const type = forcedType || param(searchParams.type);
@@ -333,15 +331,7 @@ export async function BrowseView({
         </div>
       ) : null}
 
-      <div className="mb-5 flex items-center justify-between gap-4 border-b border-white/10 pb-4">
-        {showCount ? (
-          <p className="text-sm text-white/45">
-            <span className="font-bold text-white">{result.count}</span>{" "}
-            {result.count === 1 ? "title" : "titles"} found
-          </p>
-        ) : (
-          <span />
-        )}
+      <div className="mb-5 flex items-center justify-end gap-4 border-b border-white/10 pb-4">
         <p className="text-xs text-white/30">
           Page {result.page} of {totalPages}
         </p>

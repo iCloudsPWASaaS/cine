@@ -14,6 +14,13 @@ export const SPECIAL_CATEGORIES = [
     sort_order: 100,
   },
   {
+    name: "Korean Movies",
+    slug: "korean-movies",
+    description: "K-drama romances, thrillers and Korean cinema favourites.",
+    image_url: "/categories/korean.svg",
+    sort_order: 105,
+  },
+  {
     name: "Bangla Movies",
     slug: "bangla-movies",
     description: "Bengali stories from Dhaka to Kolkata, films and web series.",

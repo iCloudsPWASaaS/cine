@@ -33,7 +33,6 @@ export default async function MoviesPage({
           : "Feature films across every genre, decade and mood."
       }
       hideFilters={scope.length > 0}
-      showCount={false}
     />
   );
 }

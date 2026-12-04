@@ -519,29 +519,25 @@ export function Player({
       .map(([season, episodes]) => ({ season, episodes }))
       .sort((a, b) => a.season - b.season);
   }, [episodeGroups]);
-  const [activeSeason, setActiveSeason] = useState<number | null>(
-    () => episodeGroups[0]?.season ?? null,
-  );
+  const isSeriesWithEpisodes = episodeGroups.length > 0;
+  const [activeSeason, setActiveSeason] = useState<number | null>(null);
   const seasonEpisodes =
     seasonGroups.find((group) => group.season === activeSeason)?.episodes || [];
-  const [activeEpisode, setActiveEpisode] = useState<string>(
-    () => episodeGroups[0]?.key || "All",
-  );
+  const [activeEpisode, setActiveEpisode] = useState<string | null>(null);
   const [rotations] = useState<Record<string, number>>({});
-  const episodeIndex = episodeGroups.findIndex(
-    (group) => group.key === activeEpisode,
-  );
-  const episodeOffset =
-    activeEpisode === "All"
-      ? 0
-      : (rotations[activeEpisode] ?? Math.max(0, episodeIndex));
+  const episodeIndex = activeEpisode
+    ? episodeGroups.findIndex((group) => group.key === activeEpisode)
+    : -1;
+  const episodeOffset = activeEpisode
+    ? (rotations[activeEpisode] ?? Math.max(0, episodeIndex))
+    : 0;
   const episodeSources = useMemo(() => {
-    if (activeEpisode === "All") return sources;
+    if (!isSeriesWithEpisodes) return sources;
+    if (!activeEpisode) return [];
     return (
-      episodeGroups.find((group) => group.key === activeEpisode)?.sources ||
-      sources
+      episodeGroups.find((group) => group.key === activeEpisode)?.sources || []
     );
-  }, [activeEpisode, episodeGroups, sources]);
+  }, [activeEpisode, episodeGroups, sources, isSeriesWithEpisodes]);
   const rotatedSources = useMemo(
     () => rotateSources(episodeSources, episodeOffset),
     [episodeSources, episodeOffset],
@@ -549,18 +545,26 @@ export function Player({
   const audioOptions = AUDIO_LANGUAGES.filter((language) =>
     rotatedSources.some((source) => matchesAudioLanguage(source, language)),
   );
-  const [activeLanguage, setActiveLanguage] = useState<string>(
-    () => audioOptions[0] || "All",
+  const [activeLanguage, setActiveLanguage] = useState<string | null>(() =>
+    isSeriesWithEpisodes ? null : audioOptions[0] || "All",
   );
-  const visibleSources = useMemo(
-    () =>
-      rotatedSources.filter((source) =>
+  const visibleSources = useMemo(() => {
+    if (isSeriesWithEpisodes) {
+      if (!activeLanguage) {
+        return audioOptions.length === 0 ? rotatedSources : [];
+      }
+      return rotatedSources.filter((source) =>
         matchesAudioLanguage(source, activeLanguage),
-      ),
-    [rotatedSources, activeLanguage],
-  );
+      );
+    }
+    return rotatedSources.filter((source) =>
+      matchesAudioLanguage(source, activeLanguage || "All"),
+    );
+  }, [rotatedSources, activeLanguage, isSeriesWithEpisodes, audioOptions.length]);
   const playable = visibleSources.filter((source) => source.type !== "external");
-  const initialSource = playable[0] || rotatedSources[0] || null;
+  const initialSource = isSeriesWithEpisodes
+    ? null
+    : playable[0] || rotatedSources[0] || null;
   const [activeId, setActiveId] = useState<string | null>(
     initialSource?.id || null,
   );
@@ -689,11 +693,11 @@ export function Player({
   const activeSubtitle =
     subtitles.find((item) => item.id === activeSubtitleId) || null;
 
-  const active =
-    rotatedSources.find((source) => source.id === activeId) ||
-    playable[0] ||
-    rotatedSources[0] ||
-    null;
+  const active = activeId
+    ? visibleSources.find((source) => source.id === activeId) ||
+      rotatedSources.find((source) => source.id === activeId) ||
+      null
+    : null;
 
   const track = () => {
     if (tracked.current) return;
@@ -705,28 +709,39 @@ export function Player({
     }).catch(() => undefined);
   };
 
+  const selectSeason = (season: number) => {
+    setActiveSeason(season);
+    setActiveEpisode(null);
+    setActiveLanguage(null);
+    setActiveId(null);
+    setLoading(false);
+  };
+
   const selectEpisode = (group: PlayerEpisodeGroup) => {
-    const index = episodeGroups.findIndex((item) => item.key === group.key);
-    const audio =
-      AUDIO_LANGUAGES[Math.max(0, index) % AUDIO_LANGUAGES.length] || "All";
-    const offset = rotations[group.key] ?? Math.max(0, index);
-    const rotated = rotateSources(group.sources, offset);
-    const matching = rotated.filter((source) =>
-      matchesAudioLanguage(source, audio),
+    setActiveSeason(group.season);
+    setActiveEpisode(group.key);
+    setActiveLanguage(null);
+    setActiveId(null);
+    setLoading(false);
+  };
+
+  const selectLanguage = (language: string) => {
+    setActiveLanguage(language);
+    const matching = rotatedSources.filter((source) =>
+      matchesAudioLanguage(source, language),
     );
     const next =
       matching.find((source) => source.type !== "external") ||
       matching[0] ||
-      rotated.find((source) => source.type !== "external") ||
-      rotated[0];
-    setActiveSeason(group.season);
-    setActiveEpisode(group.key);
-    setActiveLanguage(audio);
+      null;
     if (next) {
       setActiveId(next.id);
       setLoading(next.type !== "external");
       markWatched(watchedItem);
       if (next.type !== "external") track();
+    } else {
+      setActiveId(null);
+      setLoading(false);
     }
   };
 
@@ -744,10 +759,14 @@ export function Player({
             </span>
             <div>
               <p className="text-lg font-bold text-white/80">
-                No playable source yet
+                {isSeriesWithEpisodes
+                  ? "Choose your episode"
+                  : "No playable source yet"}
               </p>
               <p className="mt-1 max-w-sm text-sm text-white/40">
-                Add a licensed embed, HLS or MP4 source from the admin panel.
+                {isSeriesWithEpisodes
+                  ? "Pick a season, episode and audio to load the video sources."
+                  : "Add a licensed embed, HLS or MP4 source from the admin panel."}
               </p>
             </div>
           </div>
@@ -857,53 +876,103 @@ export function Player({
       </div>
 
       <div className="border-t border-white/[0.07] bg-[#0c0e15] px-4 py-4 sm:px-5">
-        {seasonGroups.length > 0 ? (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white/35">
-              <Tv size={12} className="text-violet-300" /> Season
-            </span>
-            {seasonGroups.map((group) => (
-              <button
-                key={group.season}
-                type="button"
-                onClick={() => {
-                  if (group.episodes[0]) selectEpisode(group.episodes[0]);
-                }}
-                className={cn(
-                  "flix-pill inline-flex items-center gap-1.5 transition hover:text-white",
-                  activeSeason === group.season && "flix-server-btn-active",
-                )}
-              >
-                S{group.season}
-                <span className="text-[10px] opacity-60">
-                  {group.episodes.length}
+        {seasonGroups.length > 0 || audioOptions.length > 0 ? (
+          <div className="mb-3 flex flex-wrap items-end gap-2.5">
+            {seasonGroups.length > 0 ? (
+              <label className="flex flex-col gap-1">
+                <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white">
+                  <Tv size={12} className="text-violet-300" /> Season
                 </span>
-              </button>
-            ))}
-          </div>
-        ) : null}
+                <select
+                  value={activeSeason ?? ""}
+                  onChange={(event) => {
+                    const season = Number(event.target.value);
+                    if (Number.isFinite(season)) selectSeason(season);
+                  }}
+                  className="min-w-[110px] rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-white outline-none transition focus:border-brand/60 [&>option]:bg-[#0c0e15] [&>option]:text-white"
+                >
+                  <option value="" className="text-white">
+                    Select season
+                  </option>
+                  {seasonGroups.map((group) => (
+                    <option key={group.season} value={group.season}>
+                      S{group.season} ({group.episodes.length})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
 
-        {seasonEpisodes.length > 0 ? (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white/35">
-              <Tv size={12} className="text-violet-300" /> Episode
-            </span>
-            {seasonEpisodes.map((group) => (
-              <button
-                key={group.key}
-                type="button"
-                onClick={() => selectEpisode(group)}
-                className={cn(
-                  "flix-pill inline-flex items-center gap-1.5 transition hover:text-white",
-                  activeEpisode === group.key && "flix-server-btn-active",
-                )}
-              >
-                E{group.episode}
-                <span className="text-[10px] opacity-60">
-                  {group.sources.length}
+            {seasonEpisodes.length > 0 ? (
+              <label className="flex flex-col gap-1">
+                <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white">
+                  <Tv size={12} className="text-violet-300" /> Episode
                 </span>
-              </button>
-            ))}
+                <select
+                  value={activeEpisode ?? ""}
+                  aria-disabled={activeSeason === null}
+                  tabIndex={activeSeason === null ? -1 : undefined}
+                  onChange={(event) => {
+                    const group = episodeGroups.find(
+                      (item) => item.key === event.target.value,
+                    );
+                    if (group) selectEpisode(group);
+                  }}
+                  className={cn(
+                    "min-w-[110px] rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-white outline-none transition focus:border-brand/60 [&>option]:bg-[#0c0e15] [&>option]:text-white",
+                    activeSeason === null && "pointer-events-none",
+                  )}
+                >
+                  <option value="" className="text-white">
+                    Select episode
+                  </option>
+                  {seasonEpisodes.map((group) => (
+                    <option key={group.key} value={group.key}>
+                      E{group.episode} ({group.sources.length})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+
+            {audioOptions.length > 0 ? (
+              <label className="flex flex-col gap-1">
+                <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white">
+                  <Languages size={12} className="text-violet-300" /> Audio
+                </span>
+                <select
+                  value={activeLanguage ?? ""}
+                  aria-disabled={isSeriesWithEpisodes && activeEpisode === null}
+                  tabIndex={
+                    isSeriesWithEpisodes && activeEpisode === null
+                      ? -1
+                      : undefined
+                  }
+                  onChange={(event) => selectLanguage(event.target.value)}
+                  className={cn(
+                    "min-w-[110px] rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-white outline-none transition focus:border-brand/60 [&>option]:bg-[#0c0e15] [&>option]:text-white",
+                    isSeriesWithEpisodes &&
+                      activeEpisode === null &&
+                      "pointer-events-none",
+                  )}
+                >
+                  <option value="" className="text-white">
+                    Select audio
+                  </option>
+                  {audioOptions.map((language) => (
+                    <option key={language} value={language}>
+                      {language} (
+                      {
+                        rotatedSources.filter((source) =>
+                          matchesAudioLanguage(source, language),
+                        ).length
+                      }
+                      )
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
           </div>
         ) : null}
 
@@ -928,49 +997,7 @@ export function Player({
           </div>
         ) : null}
 
-        {audioOptions.length > 0 ? (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white/35">
-              <Languages size={12} className="text-violet-300" /> Audio
-            </span>
-            {audioOptions.map((language) => (
-              <button
-                key={language}
-                type="button"
-                onClick={() => {
-                  setActiveLanguage(language);
-                  const matching = rotatedSources.filter((source) =>
-                    matchesAudioLanguage(source, language),
-                  );
-                  const next =
-                    matching.find((source) => source.type !== "external") ||
-                    matching[0];
-                  if (next) {
-                    setActiveId(next.id);
-                    setLoading(next.type !== "external");
-                    markWatched(watchedItem);
-                    if (next.type !== "external") track();
-                  }
-                }}
-                className={cn(
-                  "flix-pill inline-flex items-center gap-1.5 transition hover:text-white",
-                  activeLanguage === language && "flix-server-btn-active",
-                )}
-              >
-                {language}
-                <span className="text-[10px] opacity-60">
-                  {
-                    rotatedSources.filter((source) =>
-                      matchesAudioLanguage(source, language),
-                    ).length
-                  }
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        {sources.length > 0 ? (
+        {visibleSources.length > 0 ? (
           <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
             {visibleSources.map((source) => (
               <button
@@ -1010,7 +1037,7 @@ export function Player({
                     {source.quality ? <> · {source.quality}</> : null}
                     {source.language ? (
                       <>
-                        {" · "}
+                        {" ·  "}
                         {normalizeLanguage(source.language) === "Other"
                           ? source.language
                           : normalizeLanguage(source.language)}
@@ -1021,6 +1048,11 @@ export function Player({
               </button>
             ))}
           </div>
+        ) : sources.length > 0 ? (
+          <p className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-3 text-xs text-white/40">
+            <Info size={14} /> Select a season, episode and audio to see the
+            video sources.
+          </p>
         ) : (
           <p className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-3 text-xs text-white/40">
             <Info size={14} /> Sources can be added from the admin movie editor.

@@ -68,7 +68,7 @@ const TOP_GATEWAY_PROVIDERS: TopGatewayProvider[] = [
   {
     slug: "movies111",
     name: "111 Movies",
-    label: "111 Movies • 1080p",
+    label: "111 Movies �?� 1080p",
     quality: "1080p",
     priority: 60,
     baseUrl: "https://111movies.net",
@@ -79,7 +79,7 @@ const TOP_GATEWAY_PROVIDERS: TopGatewayProvider[] = [
   {
     slug: "vidlink",
     name: "VidLink Pro",
-    label: "VidLink Pro • 1080p HLS",
+    label: "VidLink Pro �?� 1080p HLS",
     quality: "1080p",
     priority: 59,
     baseUrl: "https://vidlink.pro",
@@ -90,7 +90,7 @@ const TOP_GATEWAY_PROVIDERS: TopGatewayProvider[] = [
   {
     slug: "vidsrcmov",
     name: "VidSrc.Mov",
-    label: "VidSrc.Mov • 1080p",
+    label: "VidSrc.Mov �?� 1080p",
     quality: "1080p",
     priority: 58,
     baseUrl: "https://vidsrc.mov",
@@ -101,7 +101,7 @@ const TOP_GATEWAY_PROVIDERS: TopGatewayProvider[] = [
   {
     slug: "streamwish",
     name: "MultiEmbed",
-    label: "MultiEmbed • Multi HD",
+    label: "MultiEmbed �?� Multi HD",
     quality: "HD",
     priority: 57,
     baseUrl: "https://multiembed.mov",
@@ -112,7 +112,7 @@ const TOP_GATEWAY_PROVIDERS: TopGatewayProvider[] = [
   {
     slug: "vidcore",
     name: "VidCore",
-    label: "VidCore • 4K Adaptive",
+    label: "VidCore �?� 4K Adaptive",
     quality: "4K",
     priority: 56,
     baseUrl: "https://vidcore.io",
@@ -123,13 +123,24 @@ const TOP_GATEWAY_PROVIDERS: TopGatewayProvider[] = [
   {
     slug: "vidzen",
     name: "VidZen",
-    label: "VidZen • 4K Adaptive",
+    label: "VidZen �?� 4K Adaptive",
     quality: "4K",
     priority: 55,
     baseUrl: "https://vidzen.fun",
     movieUrl: (id) => `https://vidzen.fun/movie/${id}`,
     tvUrl: (id, season, episode) =>
       `https://vidzen.fun/tv/${id}/${season}/${episode}`,
+  },
+  {
+    slug: "vidrock",
+    name: "VidRock",
+    label: "VidRock �?� 1080p",
+    quality: "1080p",
+    priority: 54,
+    baseUrl: "https://vidrock.to",
+    movieUrl: (id) => `https://vidrock.to/movie/${id}`,
+    tvUrl: (id, season, episode) =>
+      `https://vidrock.to/tv/${id}/${season}/${episode}`,
   },
 ];
 
@@ -344,17 +355,18 @@ function resolveUrl(candidate: string, baseUrl?: string): string | null {
 
 function toGrabbedItem(detected: DetectedProvider, index = 0): GrabbedSourceItem {
   const suffix = index > 0 ? ` #${index + 1}` : "";
-  return {
-    label: `${detected.name}${detected.quality ? ` • ${detected.quality}` : ""}${suffix}`,
+  const base = {
+    label: `${detected.name}${detected.quality ? ` �?� ${detected.quality}` : ""}${suffix}`,
     url: upgradeLegacyGatewayUrl(detected.url),
     type: detected.type,
     quality: detected.quality || "HD",
-    language: null,
+    language: null as string | null,
     priority: Math.max(1, detected.priority - index),
     providerSlug: detected.slug,
     providerName: detected.name,
     baseUrl: detected.baseUrl,
   };
+  return { ...base, language: inferLanguageFromProvider(base) };
 }
 
 function extractCandidateUrlsFromHtml(html: string, pageUrl: string): string[] {
@@ -436,6 +448,15 @@ function languageFromMetadata(metadata: unknown): string | null {
   return languages.includes("Hindi") ? "Hindi" : languages[0] || null;
 }
 
+function inferLanguageFromProvider(item: Pick<GrabbedSourceItem, "providerSlug" | "url" | "label">): string | null {
+  const slug = item.providerSlug.toLowerCase();
+  const url = item.url.toLowerCase();
+  if (/(^|[-_])(bpx-strp2p|abyssplayer|bpx-rpmvid|geffe)([-_]|$)/.test(slug)) return "Hindi";
+  if (/bpx\.strp2p\.|abyssplayer\.|bpx\.rpmvid\.|geffe[0-9a-z-]*\./.test(url)) return "Hindi";
+  if (/\b(hindi|hin)\b/i.test(item.label)) return "Hindi";
+  return null;
+}
+
 function addLanguageVariants(
   items: GrabbedSourceItem[],
   language: string | null,
@@ -447,7 +468,7 @@ function addLanguageVariants(
   for (const item of items) {
     if (
       item.type !== "embed" ||
-      !/vidlink\.pro|vidfast\.|nontongo\.|moviesapi\.to|vidsrc\./i.test(
+      !/vidlink\.pro|vidfast\.|nontongo\.|moviesapi\.to|vidsrc\.|multiembed\.mov|superembed\.stream|embed\.su/i.test(
         item.url,
       ) ||
       item.url.includes(`lang=${code}`)
@@ -487,6 +508,61 @@ function canBeFramed(response: Response): boolean {
   if (frameAncestors && frameAncestors !== "*") return false;
 
   return true;
+}
+
+async function probeSourceDead(
+  item: Pick<GrabbedSourceItem, "url" | "type">,
+): Promise<boolean> {
+  if (item.type === "external") return false;
+
+  if (item.type === "youtube") {
+    const idMatch = item.url.match(/\/embed\/([A-Za-z0-9_-]{6,})/i);
+    if (!idMatch?.[1]) return true;
+    try {
+      const watchUrl = `https://www.youtube.com/watch?v=${idMatch[1]}`;
+      const res = await fetch(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`,
+        { headers: { "User-Agent": BROWSER_UA }, signal: AbortSignal.timeout(4500) },
+      );
+      return res.status === 404 || res.status === 401 || res.status === 410;
+    } catch {
+      return false;
+    }
+  }
+
+  if (item.type === "hls" || item.type === "mp4") {
+    try {
+      const origin = new URL(item.url).origin;
+      const res = await fetch(item.url, {
+        method: "GET",
+        headers: { "User-Agent": BROWSER_UA, Range: "bytes=0-2047", Referer: `${origin}/` },
+        signal: AbortSignal.timeout(5500),
+      });
+      return res.status === 404 || res.status === 410 || res.status === 451;
+    } catch {
+      return false;
+    }
+  }
+
+  try {
+    const parsed = new URL(item.url);
+    const res = await fetch(item.url, {
+      headers: {
+        "User-Agent": BROWSER_UA,
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        Referer: `${parsed.origin}/`,
+      },
+      redirect: "follow",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (res.status === 404 || res.status === 410 || res.status === 451) return true;
+    if (res.status >= 500) return false;
+    const html = await res.text();
+    if (!html) return false;
+    return DEAD_VIDEO_HTML_PATTERN.test(html);
+  } catch {
+    return false;
+  }
 }
 
 export async function verifySourcePlayable(
@@ -970,6 +1046,54 @@ const DEFAULT_REGISTRY_PROVIDERS = [
     is_active: true,
     notes: "SuperEmbed multi-server HD embed provider.",
   },
+  {
+    name: "VidRock",
+    slug: "vidrock",
+    type: "embed" as const,
+    base_url: "https://vidrock.to",
+    is_active: true,
+    notes: "VidRock embed/search source (supports movies and series).",
+  },
+  {
+    name: "123Movies",
+    slug: "123movies",
+    type: "embed" as const,
+    base_url: "https://123movies9.bar",
+    is_active: true,
+    notes: "123Movies embed/search source (adult-marked by admin).",
+  },
+  {
+    name: "BPX Strp2p",
+    slug: "bpx-strp2p",
+    type: "embed" as const,
+    base_url: "https://bpx.strp2p.site",
+    is_active: true,
+    notes: "Hindi-audio embed source.",
+  },
+  {
+    name: "AbyssPlayer",
+    slug: "abyssplayer",
+    type: "embed" as const,
+    base_url: "https://abyssplayer.com",
+    is_active: true,
+    notes: "Hindi-audio embed source.",
+  },
+  {
+    name: "BPX RPMVid",
+    slug: "bpx-rpmvid",
+    type: "embed" as const,
+    base_url: "https://bpx.rpmvid.site",
+    is_active: true,
+    notes: "Hindi-audio embed source.",
+  },
+  {
+    name: "Geffe",
+    slug: "geffe",
+    type: "embed" as const,
+    base_url: "https://geffe448mik.com",
+    is_active: true,
+    notes: "Hindi-audio embed source.",
+  },
 ];
 
 export async function ensureDefaultProvidersInRegistry() {
@@ -989,6 +1113,114 @@ function normalizeArchiveTitle(value: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+}
+
+function extractTitleYear(title: string): { clean: string; year: string | null } {
+  const yearMatch = title.match(/\b(19|20)\d{2}\b/);
+  return {
+    clean: title.replace(/\((?:19|20)\d{2}\)/g, "").replace(/\s+/g, " ").trim(),
+    year: yearMatch ? yearMatch[0] : null,
+  };
+}
+
+async function searchVidrockSources(
+  title: string,
+  mediaKind: "movie" | "tv",
+  tmdbId: number | null,
+): Promise<GrabbedSourceItem[]> {
+  const items: GrabbedSourceItem[] = [];
+  if (tmdbId) {
+    const base = "https://vidrock.to";
+    const url =
+      mediaKind === "tv"
+        ? `${base}/tv/${tmdbId}/1/1`
+        : `${base}/movie/${tmdbId}`;
+    items.push({
+      label: `VidRock �?� ${mediaKind === "tv" ? "S1 E1" : "1080p"}`,
+      url,
+      type: "embed",
+      quality: "1080p",
+      language: null,
+      priority: 24,
+      providerSlug: "vidrock",
+      providerName: "VidRock",
+      baseUrl: base,
+      season: mediaKind === "tv" ? 1 : null,
+      episode: mediaKind === "tv" ? 1 : null,
+    });
+  }
+
+  // Best-effort site search scrape (SPA; may return shell but sometimes contains links).
+  try {
+    const q = encodeURIComponent(title.trim());
+    const res = await fetch(`https://vidrock.to/search?q=${q}`, {
+      headers: { "User-Agent": BROWSER_UA, Accept: "text/html,*/*" },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (res.ok) {
+      const html = await res.text();
+      for (const m of html.matchAll(/https?:\/\/vidrock\.to\/(?:movie|tv)\/\d+[^\s"'<>]*/gi)) {
+        const url = resolveUrl(m[0], "https://vidrock.to");
+        if (!url) continue;
+        const detected = detectSourceProvider(url);
+        if (detected) items.push(toGrabbedItem(detected));
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  const seen = new Set<string>();
+  return items.filter((i) => (seen.has(i.url) ? false : (seen.add(i.url), true)));
+}
+
+async function search123MoviesSources(
+  title: string,
+  mediaKind: "movie" | "tv",
+): Promise<GrabbedSourceItem[]> {
+  const { clean } = extractTitleYear(title);
+  const q = encodeURIComponent(clean || title);
+  const bases = ["https://123movies9.bar", "https://123moviesfree.net"];
+  const out: GrabbedSourceItem[] = [];
+  for (const base of bases) {
+    try {
+      const res = await fetch(`${base}/search/${q.replace(/%20/g, "-")}`, {
+        headers: { "User-Agent": BROWSER_UA, Accept: "text/html,*/*" },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!res.ok) continue;
+      const html = await res.text();
+      const tokens = normalizeTitleTokens(clean || title);
+      for (const m of html.matchAll(/href=["']([^"']+)["']/gi)) {
+        const url = resolveUrl(m[1], base);
+        if (!url) continue;
+        if (!/\/(?:movie|tv|watch|film|series)\//i.test(url)) continue;
+        const lower = url.toLowerCase();
+        const hits = tokens.filter((t) => lower.includes(t)).length;
+        if (tokens.length > 0 && hits < Math.min(2, tokens.length)) continue;
+        const detected = detectSourceProvider(url);
+        const item = detected
+          ? toGrabbedItem(detected)
+          : ({
+              label: `123Movies �?� ${mediaKind === "tv" ? "Series" : "Movie"}`,
+              url,
+              type: "embed" as const,
+              quality: "HD",
+              language: null,
+              priority: 18,
+              providerSlug: "123movies",
+              providerName: "123Movies",
+              baseUrl: base,
+            } as GrabbedSourceItem);
+        out.push({ ...item, label: `${item.label} �?� 18+` });
+      }
+      if (out.length > 0) break;
+    } catch {
+      // try next mirror
+    }
+  }
+  const seen = new Set<string>();
+  return out.filter((i) => (seen.has(i.url) ? false : (seen.add(i.url), true))).slice(0, 6);
 }
 
 async function searchInternetArchiveStreams(
@@ -1370,6 +1602,25 @@ export async function autoDiscoverSourcesForMovie(
     }
   }
 
+  // 3b. Hindi-audio embed gateways (TMDB-id based). Added as direct candidates;
+  // they are kept when reachable and tagged Hindi so the player groups them.
+  const hindiGatewayCandidates: GrabbedSourceItem[] = [];
+  if (tmdbAbs) {
+    const isTv = mediaKind === 'tv';
+    hindiGatewayCandidates.push(
+      { label: "BPX Strp2p �?� HD (Hindi)", url: isTv ? `https://bpx.strp2p.site/embed/tv/${tmdbAbs}/1/1` : `https://bpx.strp2p.site/embed/movie/${tmdbAbs}`, type: "embed", quality: "HD", language: "Hindi", priority: 28, providerSlug: "bpx-strp2p", providerName: "BPX Strp2p", baseUrl: "https://bpx.strp2p.site" },
+      { label: "AbyssPlayer �?� HD (Hindi)", url: isTv ? `https://abyssplayer.com/embed/tv/${tmdbAbs}/1/1` : `https://abyssplayer.com/embed/movie/${tmdbAbs}`, type: "embed", quality: "HD", language: "Hindi", priority: 27, providerSlug: "abyssplayer", providerName: "AbyssPlayer", baseUrl: "https://abyssplayer.com" },
+      { label: "BPX RPMVid �?� HD (Hindi)", url: isTv ? `https://bpx.rpmvid.site/embed/tv/${tmdbAbs}/1/1` : `https://bpx.rpmvid.site/embed/movie/${tmdbAbs}`, type: "embed", quality: "HD", language: "Hindi", priority: 26, providerSlug: "bpx-rpmvid", providerName: "BPX RPMVid", baseUrl: "https://bpx.rpmvid.site" },
+      { label: "Geffe �?� HD (Hindi)", url: isTv ? `https://geffe448mik.com/embed/tv/${tmdbAbs}/1/1` : `https://geffe448mik.com/embed/movie/${tmdbAbs}`, type: "embed", quality: "HD", language: "Hindi", priority: 25, providerSlug: "geffe", providerName: "Geffe", baseUrl: "https://geffe448mik.com" },
+    );
+  }
+
+  // 3c. VidRock + 123Movies (search/grab). 123Movies marked as adult (18+).
+  const adultSearchCandidates: GrabbedSourceItem[] = [
+    ...(await searchVidrockSources(movie.title, mediaKind, tmdbAbs)),
+    ...(await search123MoviesSources(movie.title, mediaKind)),
+  ];
+
   // 4. Verify all candidates in parallel before returning
   const [
     verifiedPrimary,
@@ -1377,6 +1628,8 @@ export async function autoDiscoverSourcesForMovie(
     verifiedTemplates,
     archiveStreams,
     verifiedTrailers,
+    verifiedHindi,
+    verifiedAdultSearch,
   ] = await Promise.all([
     Promise.all(
       primaryGateways.map(async (item) =>
@@ -1405,6 +1658,16 @@ export async function autoDiscoverSourcesForMovie(
         (await verifySourcePlayable(item, movie.title)) ? item : null,
       ),
     ),
+    Promise.all(
+      hindiGatewayCandidates.map(async (item) =>
+        (await verifySourcePlayable(item, movie.title)) ? item : null,
+      ),
+    ),
+    Promise.all(
+      adultSearchCandidates.map(async (item) =>
+        (await verifySourcePlayable(item, movie.title)) ? item : null,
+      ),
+    ),
   ]);
 
   const validPrimary = verifiedPrimary.filter(
@@ -1420,6 +1683,12 @@ export async function autoDiscoverSourcesForMovie(
     (item): item is GrabbedSourceItem => Boolean(item),
   );
   const validTrailers = verifiedTrailers.filter(
+    (item): item is GrabbedSourceItem => Boolean(item),
+  );
+  const validHindi = verifiedHindi.filter(
+    (item): item is GrabbedSourceItem => Boolean(item),
+  );
+  const validAdultSearch = verifiedAdultSearch.filter(
     (item): item is GrabbedSourceItem => Boolean(item),
   );
 
@@ -1442,6 +1711,8 @@ export async function autoDiscoverSourcesForMovie(
 
   return addLanguageVariants(
     [
+      ...expandEpisodes(withDetectedLanguage(validHindi)),
+      ...expandEpisodes(withDetectedLanguage(validAdultSearch)),
       ...expandEpisodes(withDetectedLanguage(validArchive)),
       ...expandEpisodes(withDetectedLanguage(validPrimary)),
       ...expandEpisodes(withDetectedLanguage(validSecondary)),
@@ -1515,7 +1786,7 @@ export async function grabAndSaveMovieSources(
 
   const [{ data: registryRows }, { data: existingRows }] = await Promise.all([
     db.from("sources").select("id, slug"),
-    db.from("movie_sources").select("id, url").eq("movie_id", movieId),
+    db.from("movie_sources").select("id, url, type").eq("movie_id", movieId),
   ]);
 
   // Clean up any legacy offline gateway URLs stored on this movie
@@ -1527,13 +1798,30 @@ export async function grabAndSaveMovieSources(
     )
     .map((row) => row.id as string);
 
-  if (deadLegacyIds.length > 0) {
-    await db.from("movie_sources").delete().in("id", deadLegacyIds);
+  const remainingExisting = (existingRows || []).filter(
+    (row) => !deadLegacyIds.includes(row.id as string),
+  );
+  const deadChecks = await Promise.all(
+    remainingExisting.map(async (row) => ({
+      id: row.id as string,
+      dead: await probeSourceDead({
+        url: String(row.url || ""),
+        type: (row.type as SourceType) || "embed",
+      }),
+    })),
+  );
+  const deadIds = [
+    ...deadLegacyIds,
+    ...deadChecks.filter((row) => row.dead).map((row) => row.id),
+  ];
+
+  if (deadIds.length > 0) {
+    await db.from("movie_sources").delete().in("id", deadIds);
   }
 
   const existingUrls = new Set(
     (existingRows || [])
-      .filter((row) => !deadLegacyIds.includes(row.id as string))
+      .filter((row) => !deadIds.includes(row.id as string))
       .map((row) => row.url as string),
   );
   const slugToId = new Map<string, string>(

@@ -93,6 +93,12 @@ export type ProviderKey =
   | "videasy"
   | "moviesapi"
   | "nontongo"
+  | "vidrock"
+  | "123movies"
+  | "bpxstrp2p"
+  | "abyssplayer"
+  | "bpxrpmvid"
+  | "geffe"
   | "youtube"
   | "hls"
   | "mp4"
@@ -357,6 +363,60 @@ const GATEWAY_PROVIDERS: {
     baseUrl: "https://www.nontongo.win",
     hostPattern: /(?:^|\.)nontongo\.[a-z0-9.]+$/i,
   },
+  {
+    key: "vidrock",
+    name: "VidRock",
+    slug: "vidrock",
+    quality: "1080p",
+    priority: 24,
+    baseUrl: "https://vidrock.to",
+    hostPattern: /(?:^|\.)vidrock\.[a-z0-9.]+$/i,
+  },
+  {
+    key: "123movies",
+    name: "123Movies",
+    slug: "123movies",
+    quality: "HD",
+    priority: 18,
+    baseUrl: "https://123movies9.bar",
+    hostPattern: /(?:^|\.)123movies[0-9a-z-]*\.[a-z0-9.]+$/i,
+  },
+  {
+    key: "bpxstrp2p",
+    name: "BPX Strp2p",
+    slug: "bpx-strp2p",
+    quality: "HD",
+    priority: 20,
+    baseUrl: "https://bpx.strp2p.site",
+    hostPattern: /(?:^|\.)bpx\.strp2p\.[a-z0-9.]+$/i,
+  },
+  {
+    key: "abyssplayer",
+    name: "AbyssPlayer",
+    slug: "abyssplayer",
+    quality: "HD",
+    priority: 20,
+    baseUrl: "https://abyssplayer.com",
+    hostPattern: /(?:^|\.)abyssplayer\.[a-z0-9.]+$/i,
+  },
+  {
+    key: "bpxrpmvid",
+    name: "BPX RPMVid",
+    slug: "bpx-rpmvid",
+    quality: "HD",
+    priority: 20,
+    baseUrl: "https://bpx.rpmvid.site",
+    hostPattern: /(?:^|\.)bpx\.rpmvid\.[a-z0-9.]+$/i,
+  },
+  {
+    key: "geffe",
+    name: "Geffe",
+    slug: "geffe",
+    quality: "HD",
+    priority: 20,
+    baseUrl: "https://geffe448mik.com",
+    hostPattern: /(?:^|\.)geffe[0-9a-z-]*\.[a-z0-9.]+$/i,
+  },
 ];
 
 export function extractIframeSrc(input: string): string {
@@ -547,7 +607,7 @@ export function upgradeLegacyGatewayUrl(rawUrl: string): string {
 export function isSandboxIncompatibleHost(url: string): boolean {
   try {
     const host = new URL(url).hostname.replace(/^www\./i, "").toLowerCase();
-    return /(?:^|\.)(?:2embed|autoembed|player\.autoembed|vidlink|vidfast|vidsrc|vidsrcto|multiembed|streamingnow|superembed|moviesapi|nontongo|embed\.su|videasy|filemoon|streamwish|vidhide|doodstream|dood|mixdrop|streamtape|voe|vidguard|lulustream|mp4upload)\b/i.test(
+    return /(?:^|\.)(?:2embed|autoembed|player\.autoembed|vidlink|vidfast|vidsrc|vidsrcto|multiembed|streamingnow|superembed|moviesapi|nontongo|embed\.su|videasy|filemoon|streamwish|vidhide|doodstream|dood|mixdrop|streamtape|voe|vidguard|lulustream|mp4upload|vidrock|123movies|bpx\.strp2p|abyssplayer|bpx\.rpmvid|geffe)\b/i.test(
       host,
     );
   } catch {
@@ -605,6 +665,16 @@ const SOURCE_LABEL_CANONICAL: Record<string, string> = {
   videasy: "Videasy",
   "embed.su": "Embed.su",
   superembed: "SuperEmbed",
+  vidrock: "VidRock",
+  "vidrock.to": "VidRock",
+  "123movies": "123Movies",
+  "123movies9.bar": "123Movies",
+  bpxstrp2p: "BPX Strp2p",
+  "bpx strp2p": "BPX Strp2p",
+  abyssplayer: "AbyssPlayer",
+  bpxrpmvid: "BPX RPMVid",
+  "bpx rpmvid": "BPX RPMVid",
+  geffe: "Geffe",
   "open cinema": "Open Cinema",
   "official trailer": "Official Trailer",
   "adaptive hls": "Adaptive HLS",

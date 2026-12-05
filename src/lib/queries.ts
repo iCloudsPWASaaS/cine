@@ -343,6 +343,25 @@ export async function getNowPlaying(limit = 12): Promise<Movie[]> {
   return (data || []) as unknown as Movie[];
 }
 
+async function movieIdsForCategory(
+  db: ReturnType<typeof createAdminClient>,
+  categoryId: string,
+): Promise<string[]> {
+  const [byPrimary, byMetadata] = await Promise.all([
+    db.from("movies").select("id").eq("category_id", categoryId).limit(5000),
+    db
+      .from("movies")
+      .select("id")
+      .contains("metadata", { category_ids: [categoryId] })
+      .limit(5000),
+  ]);
+  const ids = new Set<string>();
+  for (const row of [...(byPrimary.data || []), ...(byMetadata.data || [])]) {
+    if (row.id) ids.add(String(row.id));
+  }
+  return Array.from(ids);
+}
+
 export async function getCategoriesWithMovies(
   limitPerCategory = 12,
 ): Promise<{ category: Category; movies: Movie[] }[]> {
@@ -354,11 +373,15 @@ export async function getCategoriesWithMovies(
       .slice(0, 6)
       .filter((category) => category.slug !== "latest-movies")
       .map(async (category) => {
+        const ids = await movieIdsForCategory(db, category.id);
+        if (ids.length === 0) {
+          return { category, movies: [] as Movie[] };
+        }
         const { data } = await db
           .from("movies")
           .select(CARD_FIELDS)
           .eq("published", true)
-          .eq("category_id", category.id)
+          .in("id", ids)
           .order("created_at", { ascending: false })
           .limit(limitPerCategory);
         return { category, movies: (data || []) as unknown as Movie[] };
@@ -388,7 +411,21 @@ export async function getMovieBySlug(
     .map((row) => row.genres)
     .filter((genre): genre is Genre => Boolean(genre));
 
-  return { ...data, genres, sources: sourceRows } as MovieWithTaxonomy;
+  const categoryIds = new Set<string>();
+  if (data.category_id) categoryIds.add(String(data.category_id));
+  for (const id of (data.metadata as MovieMetadata | null)?.category_ids || []) {
+    categoryIds.add(id);
+  }
+  let categories: Category[] = [];
+  if (categoryIds.size > 0) {
+    const { data: categoryRows } = await db
+      .from("categories")
+      .select("id, name, slug, description, image_url, sort_order, is_active")
+      .in("id", Array.from(categoryIds));
+    categories = (categoryRows || []) as unknown as Category[];
+  }
+
+  return { ...data, genres, sources: sourceRows, categories } as MovieWithTaxonomy;
 }
 
 export async function getMovieSources(movieId: string): Promise<MovieSource[]> {
@@ -506,7 +543,6 @@ export async function browseMovies(
     }
   }
 
-  let categoryId: string | null = null;
   if (filters.category) {
     const { data: category } = await db
       .from("categories")
@@ -514,7 +550,15 @@ export async function browseMovies(
       .eq("slug", filters.category)
       .maybeSingle();
     if (!category) return { movies: [], count: 0, page, perPage };
-    categoryId = category.id;
+    const ids = await movieIdsForCategory(db, category.id);
+    if (ids.length === 0) return { movies: [], count: 0, page, perPage };
+    const idSet = new Set(ids);
+    restrictedIds = restrictedIds
+      ? restrictedIds.filter((id) => idSet.has(id))
+      : ids;
+    if (restrictedIds.length === 0) {
+      return { movies: [], count: 0, page, perPage };
+    }
   }
 
   if (filters.country) {
@@ -563,7 +607,6 @@ export async function browseMovies(
     .eq("published", true);
 
   if (restrictedIds) query = query.in("id", restrictedIds);
-  if (categoryId) query = query.eq("category_id", categoryId);
   if (filters.upcoming === "1") query = query.eq("upcoming", true);
   if (filters.trending === "1") query = query.eq("trending", true);
   if (filters.type === "movie" || filters.type === "series") {

@@ -63,6 +63,14 @@ async function parseMovie(formData: FormData, excludeId?: string) {
   const slug = await uniqueSlug(text(formData, "slug") || title, excludeId);
   const type = text(formData, "type") === "series" ? "series" : "movie";
   const trailer = text(formData, "trailer_url");
+  const categoryIds = Array.from(
+    new Set(
+      formData
+        .getAll("category_ids")
+        .map((value) => String(value))
+        .filter(Boolean),
+    ),
+  );
 
   return {
     payload: {
@@ -82,17 +90,31 @@ async function parseMovie(formData: FormData, excludeId?: string) {
       poster_url: text(formData, "poster_url") || null,
       backdrop_url: text(formData, "backdrop_url") || null,
       trailer_url: trailer ? youtubeEmbed(trailer) : null,
-      category_id: text(formData, "category_id") || null,
+      category_id: categoryIds[0] || null,
       featured: formData.get("featured") === "on",
       trending: formData.get("trending") === "on",
       upcoming: formData.get("upcoming") === "on",
       published: formData.get("published") === "on",
     },
+    categoryIds,
     genreIds: formData
       .getAll("genre_ids")
       .map((value) => String(value))
       .filter(Boolean),
   };
+}
+
+function metadataWithCategories(
+  base: MovieMetadata | null | undefined,
+  categoryIds: string[],
+): MovieMetadata {
+  const metadata: MovieMetadata = { ...(base || {}) };
+  if (categoryIds.length > 0) {
+    metadata.category_ids = categoryIds;
+  } else {
+    delete metadata.category_ids;
+  }
+  return metadata;
 }
 
 function revalidateAll(slug?: string) {
@@ -119,9 +141,13 @@ export async function createMovieAction(formData: FormData) {
   if (!(await hasUpcomingColumn(db))) {
     delete (payload as { upcoming?: boolean }).upcoming;
   }
+  const metadata = {
+    ...metadataWithCategories(null, parsed.categoryIds),
+    manual: true,
+  };
   const { data: saved, error } = await db
     .from("movies")
-    .insert({ ...payload, metadata: { manual: true } })
+    .insert({ ...payload, metadata })
     .select("id, slug")
     .single();
 
@@ -166,7 +192,18 @@ export async function updateMovieAction(formData: FormData) {
   }
 
   const db = createAdminClient();
-  const payload = { ...parsed.payload };
+  const { data: existing } = await db
+    .from("movies")
+    .select("metadata")
+    .eq("id", id)
+    .maybeSingle();
+  const payload = {
+    ...parsed.payload,
+    metadata: metadataWithCategories(
+      existing?.metadata as MovieMetadata | null,
+      parsed.categoryIds,
+    ),
+  };
   if (!(await hasUpcomingColumn(db))) {
     delete (payload as { upcoming?: boolean }).upcoming;
   }

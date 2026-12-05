@@ -620,14 +620,37 @@ export function Player({
   }, [watchedItem]);
 
   useEffect(() => {
+    let promoting = false;
     const onChange = () => {
       const element = browserFullscreenElement();
       const stage = stageRef.current;
-      setNativeFullscreen(
-        Boolean(
-          stage && element && (element === stage || stage.contains(element)),
-        ),
-      );
+      if (!stage) return;
+
+      if (element && element !== stage && stage.contains(element)) {
+        if (promoting) return;
+        promoting = true;
+        setWebFullscreen(true);
+        void (async () => {
+          try {
+            await exitBrowserFullscreen();
+          } catch {
+            // ignore
+          }
+          try {
+            await requestBrowserFullscreen(stage);
+            setNativeFullscreen(true);
+            setWebFullscreen(false);
+          } catch {
+            setNativeFullscreen(false);
+          } finally {
+            promoting = false;
+          }
+        })();
+        return;
+      }
+
+      setNativeFullscreen(element === stage);
+      if (element === stage) setWebFullscreen(false);
     };
     document.addEventListener("fullscreenchange", onChange);
     document.addEventListener("webkitfullscreenchange", onChange);

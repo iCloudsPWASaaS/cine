@@ -42,7 +42,7 @@ export default async function SiteLayout({
           catalog={catalog}
         />
       </Suspense>
-      <main className="flex-1">{children}</main>
+      <main className="site-main-bg flex-1">{children}</main>
       <Footer settings={settings} genres={genres} />
     </div>
   );

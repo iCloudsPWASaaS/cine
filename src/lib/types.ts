@@ -92,6 +92,8 @@ export interface MovieMetadata {
   collection?: TmdbCollectionRef | null;
   collection_checked?: boolean;
   subtitles?: MovieSubtitle[];
+  category_ids?: string[];
+  manual?: boolean;
   demo?: boolean;
   license?: string;
   studio?: string;
@@ -151,6 +153,7 @@ export interface Source {
 
 export interface MovieWithTaxonomy extends Movie {
   category: Category | null;
+  categories?: Category[];
   genres: Genre[];
   sources: MovieSource[];
 }

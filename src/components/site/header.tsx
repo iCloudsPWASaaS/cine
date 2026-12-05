@@ -10,12 +10,12 @@ import {
   Film,
   Globe2,
   Heart,
-  Layers3,
   Menu,
   Play,
   Search,
   Shield,
   Shuffle,
+  Sparkles,
   Star,
   TrendingUp,
   Tv,
@@ -54,12 +54,12 @@ const links = [
   { href: "/", label: "Home" },
   { href: "/movies", label: "Movies" },
   { href: "/series", label: "TV Series" },
-  { href: "/new-releases", label: "New" },
+  { href: "/genres", label: "Genres" },
 ];
 
 const browseItems: DropdownItem[] = [
   { label: "Trending", href: "/trending", icon: TrendingUp },
-  { label: "Genres", href: "/genres", icon: Layers3 },
+  { label: "New", href: "/new-releases", icon: Sparkles },
   { label: "Years", href: "/years", icon: CalendarDays },
   { label: "Top Rated", href: "/top-rated", icon: Star },
   { label: "Collections", href: "/collections", icon: Film },
@@ -271,7 +271,9 @@ export function Header({
               const active =
                 link.href === "/"
                   ? pathname === "/"
-                  : pathname.startsWith(link.href);
+                  : link.href === "/genres"
+                    ? pathname === "/genres" || pathname.startsWith("/genre/")
+                    : pathname.startsWith(link.href);
               return (
                 <Link
                   key={link.href}

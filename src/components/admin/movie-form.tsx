@@ -7,6 +7,7 @@ import {
   Star,
   TextQuote,
 } from "lucide-react";
+import { CategoryMultiSelect } from "@/components/admin/category-multi-select";
 import { ImageUrlField } from "@/components/admin/image-url-field";
 import { SubmitButton } from "@/components/admin/submit-button";
 import {
@@ -32,6 +33,11 @@ export function MovieForm({
   selectedGenreIds = [],
 }: MovieFormProps) {
   const selected = new Set(selectedGenreIds);
+  const selectedCategoryIds = new Set<string>();
+  if (movie?.category_id) selectedCategoryIds.add(movie.category_id);
+  for (const id of movie?.metadata?.category_ids || []) {
+    selectedCategoryIds.add(id);
+  }
   const editing = Boolean(movie);
 
   return (
@@ -100,24 +106,10 @@ export function MovieForm({
             </select>
           </div>
 
-          <div>
-            <label className="label" htmlFor="category_id">
-              Category
-            </label>
-            <select
-              id="category_id"
-              name="category_id"
-              defaultValue={movie?.category_id || ""}
-              className={selectClass}
-            >
-              <option value="">Uncategorised</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <CategoryMultiSelect
+            categories={categories}
+            selectedIds={Array.from(selectedCategoryIds)}
+          />
 
           <div>
             <label className="label" htmlFor="release_date">

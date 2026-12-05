@@ -44,6 +44,25 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+.site-main-bg {
+  position: relative;
+  isolation: isolate;
+}
+
+.site-main-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: url("/sea.jpeg");
+  background-position: center top;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
 ::selection {
   background: var(--color-gold);
   color: #101010;

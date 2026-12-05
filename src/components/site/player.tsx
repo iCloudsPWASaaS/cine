@@ -520,10 +520,14 @@ export function Player({
       .sort((a, b) => a.season - b.season);
   }, [episodeGroups]);
   const isSeriesWithEpisodes = episodeGroups.length > 0;
-  const [activeSeason, setActiveSeason] = useState<number | null>(null);
+  const [activeSeason, setActiveSeason] = useState<number | null>(
+    () => episodeGroups[0]?.season ?? null,
+  );
   const seasonEpisodes =
     seasonGroups.find((group) => group.season === activeSeason)?.episodes || [];
-  const [activeEpisode, setActiveEpisode] = useState<string | null>(null);
+  const [activeEpisode, setActiveEpisode] = useState<string | null>(
+    () => episodeGroups[0]?.key ?? null,
+  );
   const [rotations] = useState<Record<string, number>>({});
   const episodeIndex = activeEpisode
     ? episodeGroups.findIndex((group) => group.key === activeEpisode)
@@ -545,9 +549,12 @@ export function Player({
   const audioOptions = AUDIO_LANGUAGES.filter((language) =>
     rotatedSources.some((source) => matchesAudioLanguage(source, language)),
   );
-  const [activeLanguage, setActiveLanguage] = useState<string | null>(() =>
-    isSeriesWithEpisodes ? null : audioOptions[0] || "All",
-  );
+  const [activeLanguage, setActiveLanguage] = useState<string | null>(() => {
+    const first =
+      rotatedSources.find((source) => source.type !== "external") ||
+      rotatedSources[0];
+    return (first && canonicalLanguage(first.language)) || "All";
+  });
   const visibleSources = useMemo(() => {
     if (isSeriesWithEpisodes) {
       if (!activeLanguage) {
@@ -562,9 +569,7 @@ export function Player({
     );
   }, [rotatedSources, activeLanguage, isSeriesWithEpisodes, audioOptions.length]);
   const playable = visibleSources.filter((source) => source.type !== "external");
-  const initialSource = isSeriesWithEpisodes
-    ? null
-    : playable[0] || rotatedSources[0] || null;
+  const initialSource = playable[0] || rotatedSources[0] || null;
   const [activeId, setActiveId] = useState<string | null>(
     initialSource?.id || null,
   );
@@ -693,11 +698,13 @@ export function Player({
   const activeSubtitle =
     subtitles.find((item) => item.id === activeSubtitleId) || null;
 
-  const active = activeId
-    ? visibleSources.find((source) => source.id === activeId) ||
-      rotatedSources.find((source) => source.id === activeId) ||
-      null
-    : null;
+  const active =
+    (activeId &&
+      (visibleSources.find((source) => source.id === activeId) ||
+        rotatedSources.find((source) => source.id === activeId))) ||
+    playable[0] ||
+    rotatedSources[0] ||
+    null;
 
   const track = () => {
     if (tracked.current) return;
@@ -709,17 +716,37 @@ export function Player({
     }).catch(() => undefined);
   };
 
-  const selectSeason = (season: number) => {
-    setActiveSeason(season);
-    setActiveEpisode(null);
-    setActiveLanguage(null);
-    setActiveId(null);
-    setLoading(false);
-  };
-
   const selectEpisode = (group: PlayerEpisodeGroup) => {
+    const index = episodeGroups.findIndex((item) => item.key === group.key);
+    const offset = rotations[group.key] ?? Math.max(0, index);
+    const rotated = rotateSources(group.sources, offset);
+    const next =
+      rotated.find((source) => source.type !== "external") || rotated[0] || null;
+    const audio = (next && canonicalLanguage(next.language)) || "All";
     setActiveSeason(group.season);
     setActiveEpisode(group.key);
+    setActiveLanguage(audio);
+    if (next) {
+      setActiveId(next.id);
+      setLoading(next.type !== "external");
+      markWatched(watchedItem);
+      if (next.type !== "external") track();
+    } else {
+      setActiveId(null);
+      setLoading(false);
+    }
+  };
+
+  const selectSeason = (season: number) => {
+    const episodes = seasonGroups.find(
+      (group) => group.season === season,
+    )?.episodes;
+    if (episodes?.[0]) {
+      selectEpisode(episodes[0]);
+      return;
+    }
+    setActiveSeason(season);
+    setActiveEpisode(null);
     setActiveLanguage(null);
     setActiveId(null);
     setLoading(false);
@@ -759,14 +786,10 @@ export function Player({
             </span>
             <div>
               <p className="text-lg font-bold text-white/80">
-                {isSeriesWithEpisodes
-                  ? "Choose your episode"
-                  : "No playable source yet"}
+                No playable source yet
               </p>
               <p className="mt-1 max-w-sm text-sm text-white/40">
-                {isSeriesWithEpisodes
-                  ? "Pick a season, episode and audio to load the video sources."
-                  : "Add a licensed embed, HLS or MP4 source from the admin panel."}
+                Add a licensed embed, HLS or MP4 source from the admin panel.
               </p>
             </div>
           </div>

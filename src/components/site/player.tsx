@@ -62,18 +62,42 @@ interface PlayerEpisodeGroup {
 }
 
 const AUDIO_LANGUAGES = ["Hindi", "English"] as const;
+const PREFERRED_FIRST_SLUGS = new Set(["bpx-strp2p", "abyssplayer", "bpx-rpmvid", "geffe"]);
+
+function sourceProviderSlug(url: string) {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./i, "").toLowerCase();
+    if (host.includes("bpx.strp2p")) return "bpx-strp2p";
+    if (host.includes("abyssplayer")) return "abyssplayer";
+    if (host.includes("bpx.rpmvid")) return "bpx-rpmvid";
+    if (host.includes("geffe")) return "geffe";
+    return host;
+  } catch {
+    return "";
+  }
+}
+
+function sourceIsHindi(source: MovieSource) {
+  return (
+    canonicalLanguage(source.language) === "Hindi" ||
+    PREFERRED_FIRST_SLUGS.has((sourceProviderSlug(source.url) || "").toLowerCase())
+  );
+}
 
 function matchesAudioLanguage(source: MovieSource, language: string) {
   if (language === "All") return true;
-  const canonical = canonicalLanguage(source.language);
-  return canonical === language;
+  if (language === "Hindi") return sourceIsHindi(source);
+  return canonicalLanguage(source.language) === language;
 }
 
 function sortSourcesByAudio(sources: MovieSource[]) {
   return [...sources].sort((a, b) => {
-    const aHindi = canonicalLanguage(a.language) === "Hindi" ? 1 : 0;
-    const bHindi = canonicalLanguage(b.language) === "Hindi" ? 1 : 0;
+    const aHindi = sourceIsHindi(a) ? 1 : 0;
+    const bHindi = sourceIsHindi(b) ? 1 : 0;
     if (aHindi !== bHindi) return bHindi - aHindi;
+    const aPref = PREFERRED_FIRST_SLUGS.has((sourceProviderSlug(a.url) || "").toLowerCase()) ? 1 : 0;
+    const bPref = PREFERRED_FIRST_SLUGS.has((sourceProviderSlug(b.url) || "").toLowerCase()) ? 1 : 0;
+    if (aPref !== bPref) return bPref - aPref;
     return 0;
   });
 }

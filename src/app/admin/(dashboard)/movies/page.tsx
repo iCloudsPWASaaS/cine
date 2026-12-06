@@ -96,12 +96,16 @@ export default async function AdminMoviesPage({
         <select
           name="type"
           defaultValue={type}
-          className="input sm:w-44 [&>option]:bg-[#11141d] [&>option]:text-white"
+          className="input sm:w-52 [&>option]:bg-[#11141d] [&>option]:text-white"
         >
           <option value="">All types</option>
           <option value="movie">Movies</option>
           <option value="series">Series</option>
           <option value="18plus">18+</option>
+          <option value="category:indonesian-movies">Indonesian Movies</option>
+          <option value="category:chinese-movies">Chinese Movies</option>
+          <option value="category:south-indian-movies">South Indian Movies</option>
+          <option value="category:korean-movies">Korean Movies</option>
         </select>
         <button type="submit" className="btn-gold shrink-0">
           Search

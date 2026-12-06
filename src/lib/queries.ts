@@ -884,7 +884,7 @@ export async function getAdminMovies(filters: {
   const page = Math.max(1, Number(filters.page) || 1);
   const perPage = 30;
 
-  let adultIds: string[] | null = null;
+  let restrictedIds: string[] | null = null;
   if (filters.type === "18plus") {
     const { data: adultGenre } = await db
       .from("genres")
@@ -899,11 +899,27 @@ export async function getAdminMovies(filters: {
       .select("movie_id")
       .eq("genre_id", adultGenre.id)
       .limit(5000);
-    adultIds = Array.from(
+    restrictedIds = Array.from(
       new Set((links || []).map((row) => row.movie_id as string).filter(Boolean)),
     );
-    if (adultIds.length === 0) {
+    if (restrictedIds.length === 0) {
       return { movies: [], count: 0, page, perPage };
+    }
+  } else if (filters.type?.startsWith("category:")) {
+    const slug = filters.type.slice("category:".length).trim();
+    if (slug) {
+      const { data: category } = await db
+        .from("categories")
+        .select("id")
+        .eq("slug", slug)
+        .maybeSingle();
+      if (!category?.id) {
+        return { movies: [], count: 0, page, perPage };
+      }
+      restrictedIds = await movieIdsForCategory(db, category.id as string);
+      if (restrictedIds.length === 0) {
+        return { movies: [], count: 0, page, perPage };
+      }
     }
   }
 
@@ -914,8 +930,8 @@ export async function getAdminMovies(filters: {
   if (filters.type === "movie" || filters.type === "series") {
     query = query.eq("type", filters.type);
   }
-  if (adultIds) {
-    query = query.in("id", adultIds);
+  if (restrictedIds) {
+    query = query.in("id", restrictedIds);
   }
   if (filters.q) {
     const clean = filters.q.replace(/[(),*]/g, " ").trim();

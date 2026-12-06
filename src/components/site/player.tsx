@@ -61,12 +61,21 @@ interface PlayerEpisodeGroup {
   sources: MovieSource[];
 }
 
-const AUDIO_LANGUAGES = ["English", "Hindi"] as const;
+const AUDIO_LANGUAGES = ["Hindi", "English"] as const;
 
 function matchesAudioLanguage(source: MovieSource, language: string) {
   if (language === "All") return true;
   const canonical = canonicalLanguage(source.language);
-  return !canonical || canonical === language;
+  return canonical === language;
+}
+
+function sortSourcesByAudio(sources: MovieSource[]) {
+  return [...sources].sort((a, b) => {
+    const aHindi = canonicalLanguage(a.language) === "Hindi" ? 1 : 0;
+    const bHindi = canonicalLanguage(b.language) === "Hindi" ? 1 : 0;
+    if (aHindi !== bHindi) return bHindi - aHindi;
+    return 0;
+  });
 }
 
 function rotateSources(sources: MovieSource[], offset: number) {
@@ -543,13 +552,17 @@ export function Player({
     );
   }, [activeEpisode, episodeGroups, sources, isSeriesWithEpisodes]);
   const rotatedSources = useMemo(
-    () => rotateSources(episodeSources, episodeOffset),
+    () => sortSourcesByAudio(rotateSources(episodeSources, episodeOffset)),
     [episodeSources, episodeOffset],
   );
   const audioOptions = AUDIO_LANGUAGES.filter((language) =>
     rotatedSources.some((source) => matchesAudioLanguage(source, language)),
   );
   const [activeLanguage, setActiveLanguage] = useState<string | null>(() => {
+    const hasHindi = rotatedSources.some(
+      (source) => canonicalLanguage(source.language) === "Hindi",
+    );
+    if (hasHindi) return "Hindi";
     const first =
       rotatedSources.find((source) => source.type !== "external") ||
       rotatedSources[0];
@@ -742,13 +755,24 @@ export function Player({
   const selectEpisode = (group: PlayerEpisodeGroup) => {
     const index = episodeGroups.findIndex((item) => item.key === group.key);
     const offset = rotations[group.key] ?? Math.max(0, index);
-    const rotated = rotateSources(group.sources, offset);
+    const rotated = sortSourcesByAudio(rotateSources(group.sources, offset));
+    const hasHindi = rotated.some(
+      (source) => canonicalLanguage(source.language) === "Hindi",
+    );
+    const preferredLanguage =
+      activeLanguage && rotated.some((source) => matchesAudioLanguage(source, activeLanguage))
+        ? activeLanguage
+        : hasHindi
+          ? "Hindi"
+          : (canonicalLanguage(
+              (rotated.find((source) => source.type !== "external") || rotated[0])?.language,
+            ) || "All");
+    const pool = rotated.filter((source) => matchesAudioLanguage(source, preferredLanguage));
     const next =
-      rotated.find((source) => source.type !== "external") || rotated[0] || null;
-    const audio = (next && canonicalLanguage(next.language)) || "All";
+      pool.find((source) => source.type !== "external") || pool[0] || rotated[0] || null;
     setActiveSeason(group.season);
     setActiveEpisode(group.key);
-    setActiveLanguage(audio);
+    setActiveLanguage(preferredLanguage);
     if (next) {
       setActiveId(next.id);
       setLoading(next.type !== "external");

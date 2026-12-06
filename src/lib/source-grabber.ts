@@ -650,12 +650,10 @@ export async function verifySourcePlayable(
       return false;
     }
 
+    // These hosts serve JS-rendered/hash-routed players; static HTML may be a shell.
+    // Accept when the page is live and not an explicit dead/not-found response.
     if (/bpx\.strp2p\.|bpx\.rpmvid\.|abyssplayer\.|geffe[0-9a-z-]*\./.test(host)) {
-      const hasPlayerSignal =
-        /(?:https?:\/\/[^\s"'<>]+\.m3u8|https?:\/\/[^\s"'<>]+\.mp4|<iframe[^>]+src=|<source[^>]+src=|<video[^>]+src=|new\s+Player\s*\(|sources\s*:\s*\[|file\s*:\s*["']https?:)/i.test(
-          html,
-        );
-      if (!hasPlayerSignal) return false;
+      return true;
     }
 
     if (movieTitle) {

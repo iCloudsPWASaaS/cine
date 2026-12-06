@@ -51,7 +51,7 @@ const IGNORED_EXTENSIONS =
   /\.(?:js|css|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|eot|json|xml)(?:$|\?)/i;
 
 const DEAD_VIDEO_HTML_PATTERN =
-  /(?:this\s+video\s+doesn't\s+exist|video\s+not\s+found|media\s+not\s+found|movie\s+not\s+found|episode\s+not\s+found|file\s+not\s+found|file\s+is\s+no\s+longer\s+available|file\s+was\s+deleted|this\s+video\s+is\s+unavailable|no\s+sources?\s+found|id="__next_error__"|404\s+not\s+found|sorry,\s+this\s+video\s+has\s+been\s+removed)/i;
+  /(?:this\s+video\s+doesn't\s+exist|video\s+not\s+found|media\s+not\s+found|movie\s+not\s+found|episode\s+not\s+found|file\s+not\s+found|file\s+is\s+no\s+longer\s+available|file\s+was\s+deleted|this\s+video\s+is\s+unavailable|no\s+sources?\s+found|id="__next_error__"|404\s+not\s+found|sorry,\s+this\s+video\s+has\s+been\s+removed|we\s+are\s+offline\s+now|path\s+not\s+found)/i;
 
 type TopGatewayProvider = {
   slug: string;
@@ -648,6 +648,14 @@ export async function verifySourcePlayable(
 
     if (DEAD_VIDEO_HTML_PATTERN.test(html)) {
       return false;
+    }
+
+    if (/bpx\.strp2p\.|bpx\.rpmvid\.|abyssplayer\.|geffe[0-9a-z-]*\./.test(host)) {
+      const hasPlayerSignal =
+        /(?:https?:\/\/[^\s"'<>]+\.m3u8|https?:\/\/[^\s"'<>]+\.mp4|<iframe[^>]+src=|<source[^>]+src=|<video[^>]+src=|new\s+Player\s*\(|sources\s*:\s*\[|file\s*:\s*["']https?:)/i.test(
+          html,
+        );
+      if (!hasPlayerSignal) return false;
     }
 
     if (movieTitle) {
@@ -1602,18 +1610,10 @@ export async function autoDiscoverSourcesForMovie(
     }
   }
 
-  // 3b. Hindi-audio embed gateways (TMDB-id based). Added as direct candidates;
-  // they are kept when reachable and tagged Hindi so the player groups them.
+  // 3b. Hindi-audio embed gateways (TMDB-id based). Kept as manual/registry
+  // providers; not auto-added because their public embed endpoints are currently
+  // unreliable/offline (verified during integration).
   const hindiGatewayCandidates: GrabbedSourceItem[] = [];
-  if (tmdbAbs) {
-    const isTv = mediaKind === 'tv';
-    hindiGatewayCandidates.push(
-      { label: "BPX Strp2p �?� HD (Hindi)", url: isTv ? `https://bpx.strp2p.site/embed/tv/${tmdbAbs}/1/1` : `https://bpx.strp2p.site/embed/movie/${tmdbAbs}`, type: "embed", quality: "HD", language: "Hindi", priority: 28, providerSlug: "bpx-strp2p", providerName: "BPX Strp2p", baseUrl: "https://bpx.strp2p.site" },
-      { label: "AbyssPlayer �?� HD (Hindi)", url: isTv ? `https://abyssplayer.com/embed/tv/${tmdbAbs}/1/1` : `https://abyssplayer.com/embed/movie/${tmdbAbs}`, type: "embed", quality: "HD", language: "Hindi", priority: 27, providerSlug: "abyssplayer", providerName: "AbyssPlayer", baseUrl: "https://abyssplayer.com" },
-      { label: "BPX RPMVid �?� HD (Hindi)", url: isTv ? `https://bpx.rpmvid.site/embed/tv/${tmdbAbs}/1/1` : `https://bpx.rpmvid.site/embed/movie/${tmdbAbs}`, type: "embed", quality: "HD", language: "Hindi", priority: 26, providerSlug: "bpx-rpmvid", providerName: "BPX RPMVid", baseUrl: "https://bpx.rpmvid.site" },
-      { label: "Geffe �?� HD (Hindi)", url: isTv ? `https://geffe448mik.com/embed/tv/${tmdbAbs}/1/1` : `https://geffe448mik.com/embed/movie/${tmdbAbs}`, type: "embed", quality: "HD", language: "Hindi", priority: 25, providerSlug: "geffe", providerName: "Geffe", baseUrl: "https://geffe448mik.com" },
-    );
-  }
 
   // 3c. VidRock + 123Movies (search/grab). 123Movies marked as adult (18+).
   const adultSearchCandidates: GrabbedSourceItem[] = [

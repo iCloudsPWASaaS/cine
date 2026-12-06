@@ -800,9 +800,10 @@ export function Player({
   };
 
   const selectLanguage = (language: string) => {
-    setActiveLanguage(language);
+    const nextLanguage = !language || language === "All" ? "All" : language;
+    setActiveLanguage(nextLanguage);
     const matching = rotatedSources.filter((source) =>
-      matchesAudioLanguage(source, language),
+      matchesAudioLanguage(source, nextLanguage),
     );
     const next =
       matching.find((source) => source.type !== "external") ||
@@ -1011,7 +1012,7 @@ export function Player({
                   <Languages size={12} className="text-violet-300" /> Audio
                 </span>
                 <select
-                  value={activeLanguage ?? ""}
+                  value={activeLanguage ?? "All"}
                   aria-disabled={isSeriesWithEpisodes && activeEpisode === null}
                   tabIndex={
                     isSeriesWithEpisodes && activeEpisode === null
@@ -1026,8 +1027,8 @@ export function Player({
                       "pointer-events-none",
                   )}
                 >
-                  <option value="" className="text-white">
-                    Select audio
+                  <option value="All" className="text-white">
+                    All audio
                   </option>
                   {audioOptions.map((language) => (
                     <option key={language} value={language}>

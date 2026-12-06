@@ -409,7 +409,7 @@ function extractCandidateUrlsFromHtml(html: string, pageUrl: string): string[] {
 
   // 5. Known host links anywhere in scripts/HTML
   const hostLinkRegex =
-    /https?:\/\/(?:[a-z0-9-]+\.)*(?:streamwish|swdyu|wishembed|sfastwish|flaswish|obeywish|cdnwish|asnwish|jodwish|swish|hlswish|playerwish|embedwish|filemoon|moonmov|kerapoxy|1azayf9w|bymo|fmoonembed|vidhide|vidhidepro|vidhidevip|vidhidepre|vidhidefast|earnvids|smoothpre|dhtpre|peytonepre|callistanise|dood|doodstream|d000d|d0000d|ds2play|ds2video|doods|do7go|myvidplay|vide0|streamtape|strtape|strcloud|mixdrop|voe|vidguard|vgfplay|listeamed|lulustream|luluvdo|mp4upload|vidlink|vidfast|2embed|nontongo|moviesapi|autoembed|multiembed|vidsrc|111movies|vidcore|vidzen)\.[a-z0-9.]+\/[^\s"'<>\\`]+/gi;
+    /https?:\/\/(?:[a-z0-9-]+\.)*(?:streamwish|swdyu|wishembed|sfastwish|flaswish|obeywish|cdnwish|asnwish|jodwish|swish|hlswish|playerwish|embedwish|filemoon|moonmov|kerapoxy|1azayf9w|bymo|fmoonembed|vidhide|vidhidepro|vidhidevip|vidhidepre|vidhidefast|earnvids|smoothpre|dhtpre|peytonepre|callistanise|dood|doodstream|d000d|d0000d|ds2play|ds2video|doods|do7go|myvidplay|vide0|streamtape|strtape|strcloud|mixdrop|voe|vidguard|vgfplay|listeamed|lulustream|luluvdo|mp4upload|vidlink|vidfast|2embed|nontongo|moviesapi|autoembed|multiembed|vidsrc|111movies|vidcore|vidzen|vidrock|123movies|bpx\.strp2p|abyssplayer|bpx\.rpmvid|geffe[0-9a-z-]*)\.[a-z0-9.]+\/[^\s"'<>\\`]+/gi;
   for (const match of unescaped.matchAll(hostLinkRegex)) {
     const url = resolveUrl(match[0], pageUrl);
     if (url) found.push(url);
@@ -651,9 +651,13 @@ export async function verifySourcePlayable(
     }
 
     // These hosts serve JS-rendered/hash-routed players; static HTML may be a shell.
-    // Accept when the page is live and not an explicit dead/not-found response.
+    // Accept when the page is live, has a real id/path/hash, and is not an explicit dead response.
     if (/bpx\.strp2p\.|bpx\.rpmvid\.|abyssplayer\.|geffe[0-9a-z-]*\./.test(host)) {
-      return true;
+      const hasId =
+        parsed.hash.replace("#", "").trim().length >= 4 ||
+        /\/(?:play|e|embed|watch|v)\//i.test(parsed.pathname) ||
+        /^\/[A-Za-z0-9_-]{6,}$/.test(parsed.pathname);
+      return hasId;
     }
 
     if (movieTitle) {

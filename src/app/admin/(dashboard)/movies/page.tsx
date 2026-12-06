@@ -101,6 +101,7 @@ export default async function AdminMoviesPage({
           <option value="">All types</option>
           <option value="movie">Movies</option>
           <option value="series">Series</option>
+          <option value="18plus">18+</option>
         </select>
         <button type="submit" className="btn-gold shrink-0">
           Search

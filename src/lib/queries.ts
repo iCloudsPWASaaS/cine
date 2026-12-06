@@ -884,12 +884,38 @@ export async function getAdminMovies(filters: {
   const page = Math.max(1, Number(filters.page) || 1);
   const perPage = 30;
 
+  let adultIds: string[] | null = null;
+  if (filters.type === "18plus") {
+    const { data: adultGenre } = await db
+      .from("genres")
+      .select("id")
+      .eq("slug", "18-plus")
+      .maybeSingle();
+    if (!adultGenre?.id) {
+      return { movies: [], count: 0, page, perPage };
+    }
+    const { data: links } = await db
+      .from("movie_genres")
+      .select("movie_id")
+      .eq("genre_id", adultGenre.id)
+      .limit(5000);
+    adultIds = Array.from(
+      new Set((links || []).map((row) => row.movie_id as string).filter(Boolean)),
+    );
+    if (adultIds.length === 0) {
+      return { movies: [], count: 0, page, perPage };
+    }
+  }
+
   let query = db
     .from("movies")
     .select(`${CARD_FIELDS}, category:categories(name)`, { count: "exact" });
 
   if (filters.type === "movie" || filters.type === "series") {
     query = query.eq("type", filters.type);
+  }
+  if (adultIds) {
+    query = query.in("id", adultIds);
   }
   if (filters.q) {
     const clean = filters.q.replace(/[(),*]/g, " ").trim();

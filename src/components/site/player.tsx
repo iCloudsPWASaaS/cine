@@ -82,7 +82,11 @@ function isPreferredSource(source: MovieSource) {
 }
 
 function sourceIsHindi(source: MovieSource) {
-  return canonicalLanguage(source.language) === "Hindi" || isPreferredSource(source);
+  const lang = canonicalLanguage(source.language);
+  if (lang === "Hindi") return true;
+  if (isPreferredSource(source)) return true;
+  const hay = `${source.label} ${source.url}`.toLowerCase();
+  return /\bhindi\b|\bhin\b|\bdual[- ]?audio\b/.test(hay);
 }
 
 function matchesAudioLanguage(source: MovieSource, language: string) {
@@ -580,9 +584,7 @@ export function Player({
     () => sortSourcesByAudio(rotateSources(episodeSources, episodeOffset)),
     [episodeSources, episodeOffset],
   );
-  const audioOptions = AUDIO_LANGUAGES.filter((language) =>
-    rotatedSources.some((source) => matchesAudioLanguage(source, language)),
-  );
+  const audioOptions = AUDIO_LANGUAGES;
   const showAudioSelect = rotatedSources.length > 0;
   const [activeLanguage, setActiveLanguage] = useState<string | null>(() => {
     const hasHindi = rotatedSources.some((source) => sourceIsHindi(source));

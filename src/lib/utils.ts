@@ -703,21 +703,15 @@ function titleCaseSourceWord(word: string) {
 }
 
 export function formatSourceLabel(label: string | null | undefined) {
-  return String(label || "")
-    .split("•")
-    .map((segment) => {
-      const text = segment.trim();
-      if (!text) return "";
-      const canonical = SOURCE_LABEL_CANONICAL[text.toLowerCase()];
-      if (canonical) return canonical;
-      return text
-        .split(/(\s+)/)
-        .map((token) =>
-          /^\s+$/.test(token) ? token : titleCaseSourceWord(token),
-        )
-        .join("");
-    })
-    .join(" • ");
+  const raw = String(label || "").trim();
+  if (!raw) return "";
+  const text = raw.split(/\s*(?:•|·|\||—|–|�?�)\s*/)[0]?.trim() || raw;
+  const canonical = SOURCE_LABEL_CANONICAL[text.toLowerCase()];
+  if (canonical) return canonical;
+  return text
+    .split(/(\s+)/)
+    .map((token) => (/^\s+$/.test(token) ? token : titleCaseSourceWord(token)))
+    .join("");
 }
 
 export function parseSourceEpisode(label: string | null | undefined) {

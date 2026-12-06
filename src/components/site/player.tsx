@@ -77,11 +77,12 @@ function sourceProviderSlug(url: string) {
   }
 }
 
+function isPreferredSource(source: MovieSource) {
+  return PREFERRED_FIRST_SLUGS.has((sourceProviderSlug(source.url) || "").toLowerCase());
+}
+
 function sourceIsHindi(source: MovieSource) {
-  return (
-    canonicalLanguage(source.language) === "Hindi" ||
-    PREFERRED_FIRST_SLUGS.has((sourceProviderSlug(source.url) || "").toLowerCase())
-  );
+  return canonicalLanguage(source.language) === "Hindi" || isPreferredSource(source);
 }
 
 function matchesAudioLanguage(source: MovieSource, language: string) {
@@ -92,12 +93,12 @@ function matchesAudioLanguage(source: MovieSource, language: string) {
 
 function sortSourcesByAudio(sources: MovieSource[]) {
   return [...sources].sort((a, b) => {
+    const aPref = isPreferredSource(a) ? 1 : 0;
+    const bPref = isPreferredSource(b) ? 1 : 0;
+    if (aPref !== bPref) return bPref - aPref;
     const aHindi = sourceIsHindi(a) ? 1 : 0;
     const bHindi = sourceIsHindi(b) ? 1 : 0;
     if (aHindi !== bHindi) return bHindi - aHindi;
-    const aPref = PREFERRED_FIRST_SLUGS.has((sourceProviderSlug(a.url) || "").toLowerCase()) ? 1 : 0;
-    const bPref = PREFERRED_FIRST_SLUGS.has((sourceProviderSlug(b.url) || "").toLowerCase()) ? 1 : 0;
-    if (aPref !== bPref) return bPref - aPref;
     return 0;
   });
 }
@@ -582,29 +583,20 @@ export function Player({
   const audioOptions = AUDIO_LANGUAGES.filter((language) =>
     rotatedSources.some((source) => matchesAudioLanguage(source, language)),
   );
+  const showAudioSelect = rotatedSources.length > 0;
   const [activeLanguage, setActiveLanguage] = useState<string | null>(() => {
-    const hasHindi = rotatedSources.some(
-      (source) => canonicalLanguage(source.language) === "Hindi",
-    );
+    const hasHindi = rotatedSources.some((source) => sourceIsHindi(source));
     if (hasHindi) return "Hindi";
-    const first =
-      rotatedSources.find((source) => source.type !== "external") ||
-      rotatedSources[0];
-    return (first && canonicalLanguage(first.language)) || "All";
+    return "All";
   });
   const visibleSources = useMemo(() => {
-    if (isSeriesWithEpisodes) {
-      if (!activeLanguage) {
-        return audioOptions.length === 0 ? rotatedSources : [];
-      }
-      return rotatedSources.filter((source) =>
-        matchesAudioLanguage(source, activeLanguage),
-      );
-    }
-    return rotatedSources.filter((source) =>
-      matchesAudioLanguage(source, activeLanguage || "All"),
+    const lang = activeLanguage || "All";
+    if (lang === "All") return rotatedSources;
+    const filtered = rotatedSources.filter((source) =>
+      matchesAudioLanguage(source, lang),
     );
-  }, [rotatedSources, activeLanguage, isSeriesWithEpisodes, audioOptions.length]);
+    return filtered.length > 0 ? filtered : rotatedSources;
+  }, [rotatedSources, activeLanguage]);
   const playable = visibleSources.filter((source) => source.type !== "external");
   const initialSource = playable[0] || rotatedSources[0] || null;
   const [activeId, setActiveId] = useState<string | null>(
@@ -971,7 +963,7 @@ export function Player({
       </div>
 
       <div className="border-t border-white/[0.07] bg-[#0c0e15] px-4 py-4 sm:px-5">
-        {seasonGroups.length > 0 || audioOptions.length > 0 ? (
+        {seasonGroups.length > 0 || showAudioSelect ? (
           <div className="mb-3 flex flex-wrap items-end gap-2.5">
             {seasonGroups.length > 0 ? (
               <label className="flex flex-col gap-1">
@@ -1030,7 +1022,7 @@ export function Player({
               </label>
             ) : null}
 
-            {audioOptions.length > 0 ? (
+            {showAudioSelect ? (
               <label className="flex flex-col gap-1">
                 <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white">
                   <Languages size={12} className="text-violet-300" /> Audio

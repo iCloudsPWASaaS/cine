@@ -51,7 +51,7 @@ const IGNORED_EXTENSIONS =
   /\.(?:js|css|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|eot|json|xml)(?:$|\?)/i;
 
 const DEAD_VIDEO_HTML_PATTERN =
-  /(?:this\s+video\s+doesn't\s+exist|video\s+not\s+found|media\s+not\s+found|movie\s+not\s+found|episode\s+not\s+found|file\s+not\s+found|file\s+is\s+no\s+longer\s+available|file\s+was\s+deleted|this\s+video\s+is\s+unavailable|no\s+sources?\s+found|id="__next_error__"|404\s+not\s+found|sorry,\s+this\s+video\s+has\s+been\s+removed|we\s+are\s+offline\s+now|path\s+not\s+found)/i;
+  /(?:this\s+video\s+doesn't\s+exist|video\s+not\s+found|media\s+not\s+found|movie\s+not\s+found|episode\s+not\s+found|file\s+not\s+found|file\s+is\s+no\s+longer\s+available|file\s+was\s+deleted|this\s+video\s+is\s+unavailable|video\s+(?:is\s+)?(?:missing|unavailable|removed|deleted)|video\s+has\s+been\s+(?:removed|deleted)|video\s+was\s+(?:removed|deleted)|this\s+video\s+(?:no\s+longer\s+exists|is\s+no\s+longer\s+available)|content\s+not\s+(?:found|available)|media\s+(?:is\s+)?(?:missing|unavailable)|no\s+video\s+found|source\s+not\s+found|no\s+sources?\s+found|id="__next_error__"|404\s+not\s+found|sorry,\s+this\s+video\s+has\s+been\s+removed|we\s+are\s+offline\s+now|path\s+not\s+found)/i;
 
 type TopGatewayProvider = {
   slug: string;
@@ -409,7 +409,7 @@ function extractCandidateUrlsFromHtml(html: string, pageUrl: string): string[] {
 
   // 5. Known host links anywhere in scripts/HTML
   const hostLinkRegex =
-    /https?:\/\/(?:[a-z0-9-]+\.)*(?:streamwish|swdyu|wishembed|sfastwish|flaswish|obeywish|cdnwish|asnwish|jodwish|swish|hlswish|playerwish|embedwish|filemoon|moonmov|kerapoxy|1azayf9w|bymo|fmoonembed|vidhide|vidhidepro|vidhidevip|vidhidepre|vidhidefast|earnvids|smoothpre|dhtpre|peytonepre|callistanise|dood|doodstream|d000d|d0000d|ds2play|ds2video|doods|do7go|myvidplay|vide0|streamtape|strtape|strcloud|mixdrop|voe|vidguard|vgfplay|listeamed|lulustream|luluvdo|mp4upload|vidlink|vidfast|2embed|nontongo|moviesapi|autoembed|multiembed|vidsrc|111movies|vidcore|vidzen|vidrock|123movies|bpx\.strp2p|abyssplayer|bpx\.rpmvid|geffe[0-9a-z-]*)\.[a-z0-9.]+\/[^\s"'<>\\`]+/gi;
+    /https?:\/\/(?:[a-z0-9-]+\.)*(?:streamwish|swdyu|wishembed|sfastwish|flaswish|obeywish|cdnwish|asnwish|jodwish|swish|hlswish|playerwish|embedwish|filemoon|moonmov|kerapoxy|1azayf9w|bymo|fmoonembed|vidhide|vidhidepro|vidhidevip|vidhidepre|vidhidefast|earnvids|smoothpre|dhtpre|peytonepre|callistanise|dood|doodstream|d000d|d0000d|ds2play|ds2video|doods|do7go|myvidplay|vide0|streamtape|strtape|strcloud|mixdrop|voe|vidguard|vgfplay|listeamed|lulustream|luluvdo|mp4upload|vidlink|vidfast|2embed|nontongo|moviesapi|autoembed|multiembed|vidsrc|111movies|vidcore|vidzen|vidrock|123movies|plextream)\.[a-z0-9.]+\/[^\s"'<>\\`]+/gi;
   for (const match of unescaped.matchAll(hostLinkRegex)) {
     const url = resolveUrl(match[0], pageUrl);
     if (url) found.push(url);
@@ -451,10 +451,38 @@ function languageFromMetadata(metadata: unknown): string | null {
 function inferLanguageFromProvider(item: Pick<GrabbedSourceItem, "providerSlug" | "url" | "label">): string | null {
   const slug = item.providerSlug.toLowerCase();
   const url = item.url.toLowerCase();
-  if (/(^|[-_])(bpx-strp2p|abyssplayer|bpx-rpmvid|geffe)([-_]|$)/.test(slug)) return "Hindi";
-  if (/bpx\.strp2p\.|abyssplayer\.|bpx\.rpmvid\.|geffe[0-9a-z-]*\./.test(url)) return "Hindi";
+  if (slug === "plextream") return "Hindi";
+  if (/plextream\.[a-z0-9.]+/.test(url)) return "Hindi";
   if (/\b(hindi|hin)\b/i.test(item.label)) return "Hindi";
   return null;
+}
+
+const REGIONAL_HINDI_CATEGORY_SLUGS = new Set([
+  "south-indian-movies",
+  "korean-movies",
+  "indonesian-movies",
+]);
+
+async function movieWantsHindiVariants(
+  db: ReturnType<typeof createAdminClient>,
+  categoryId: string | null | undefined,
+): Promise<boolean> {
+  if (!categoryId) return false;
+  const { data } = await db
+    .from("categories")
+    .select("slug")
+    .eq("id", categoryId)
+    .maybeSingle();
+  const slug = typeof data?.slug === "string" ? data.slug : "";
+  return REGIONAL_HINDI_CATEGORY_SLUGS.has(slug);
+}
+
+function dedupeSourceItems(items: GrabbedSourceItem[]): GrabbedSourceItem[] {
+  const byUrl = new Map<string, GrabbedSourceItem>();
+  for (const item of items) {
+    if (!byUrl.has(item.url)) byUrl.set(item.url, item);
+  }
+  return Array.from(byUrl.values());
 }
 
 function addLanguageVariants(
@@ -650,14 +678,10 @@ export async function verifySourcePlayable(
       return false;
     }
 
-    // These hosts serve JS-rendered/hash-routed players; static HTML may be a shell.
-    // Accept when the page is live, has a real id/path/hash, and is not an explicit dead response.
-    if (/bpx\.strp2p\.|bpx\.rpmvid\.|abyssplayer\.|geffe[0-9a-z-]*\./.test(host)) {
-      const hasId =
-        parsed.hash.replace("#", "").trim().length >= 4 ||
-        /\/(?:play|e|embed|watch|v)\//i.test(parsed.pathname) ||
-        /^\/[A-Za-z0-9_-]{6,}$/.test(parsed.pathname);
-      return hasId;
+    // PlexStream (plextream.work/embed.php?id=...) is a hosted player page.
+    // Unknown/invalid ids answer 404, so any other OK response is playable.
+    if (/(?:^|\.)plextream\./.test(host)) {
+      return res.ok;
     }
 
     if (movieTitle) {
@@ -1073,34 +1097,10 @@ const DEFAULT_REGISTRY_PROVIDERS = [
     notes: "123Movies embed/search source (adult-marked by admin).",
   },
   {
-    name: "BPX Strp2p",
-    slug: "bpx-strp2p",
+    name: "PlexStream",
+    slug: "plextream",
     type: "embed" as const,
-    base_url: "https://bpx.strp2p.site",
-    is_active: true,
-    notes: "Hindi-audio embed source.",
-  },
-  {
-    name: "AbyssPlayer",
-    slug: "abyssplayer",
-    type: "embed" as const,
-    base_url: "https://abyssplayer.com",
-    is_active: true,
-    notes: "Hindi-audio embed source.",
-  },
-  {
-    name: "BPX RPMVid",
-    slug: "bpx-rpmvid",
-    type: "embed" as const,
-    base_url: "https://bpx.rpmvid.site",
-    is_active: true,
-    notes: "Hindi-audio embed source.",
-  },
-  {
-    name: "Geffe",
-    slug: "geffe",
-    type: "embed" as const,
-    base_url: "https://geffe448mik.com",
+    base_url: "https://plextream.work",
     is_active: true,
     notes: "Hindi-audio embed source.",
   },
@@ -1314,15 +1314,22 @@ async function searchInternetArchiveStreams(
 export async function autoDiscoverSourcesForMovie(
   movieId: string,
   preferredLanguage?: string | null,
+  options?: { forceHindiVariants?: boolean },
 ): Promise<GrabbedSourceItem[]> {
   const db = createAdminClient();
   const { data: movie } = await db
     .from("movies")
-    .select("id, title, original_title, slug, type, tmdb_id, imdb_id, trailer_url, metadata")
+    .select(
+      "id, title, original_title, slug, type, tmdb_id, imdb_id, trailer_url, metadata, category_id",
+    )
     .eq("id", movieId)
     .maybeSingle();
 
   if (!movie) return [];
+
+  const wantsHindiVariants =
+    Boolean(options?.forceHindiVariants) ||
+    (await movieWantsHindiVariants(db, movie.category_id));
 
   await ensureDefaultProvidersInRegistry();
 
@@ -1612,9 +1619,9 @@ export async function autoDiscoverSourcesForMovie(
     }
   }
 
-  // 3b. Hindi-audio embed gateways (TMDB-id based). Kept as manual/registry
-  // providers; not auto-added because their public embed endpoints are currently
-  // unreliable/offline (verified during integration).
+  // 3b. Hindi-audio embed gateways. PlexStream links are picked up from the
+  // Source Registry / pasted input (per-title embed ids), so nothing is
+  // auto-generated here.
   const hindiGatewayCandidates: GrabbedSourceItem[] = [];
 
   // 3c. VidRock + 123Movies (search/grab). 123Movies marked as adult (18+).
@@ -1711,18 +1718,25 @@ export async function autoDiscoverSourcesForMovie(
       ? items.flatMap((item) => expandTvSourceToEpisodes(item, episodeRefs))
       : items;
 
-  return addLanguageVariants(
-    [
-      ...expandEpisodes(withDetectedLanguage(validHindi)),
-      ...expandEpisodes(withDetectedLanguage(validAdultSearch)),
-      ...expandEpisodes(withDetectedLanguage(validArchive)),
-      ...expandEpisodes(withDetectedLanguage(validPrimary)),
-      ...expandEpisodes(withDetectedLanguage(validSecondary)),
-      ...expandEpisodes(withDetectedLanguage(validTemplates)),
-      ...withDetectedLanguage(validTrailers),
-    ],
-    detectedLanguage,
-  );
+  const discoveredItems = [
+    ...expandEpisodes(withDetectedLanguage(validHindi)),
+    ...expandEpisodes(withDetectedLanguage(validAdultSearch)),
+    ...expandEpisodes(withDetectedLanguage(validArchive)),
+    ...expandEpisodes(withDetectedLanguage(validPrimary)),
+    ...expandEpisodes(withDetectedLanguage(validSecondary)),
+    ...expandEpisodes(withDetectedLanguage(validTemplates)),
+    ...withDetectedLanguage(validTrailers),
+  ];
+
+  const variantLanguages = new Set<string | null>([detectedLanguage]);
+  if (wantsHindiVariants) variantLanguages.add("Hindi");
+
+  let discovered = discoveredItems;
+  for (const language of variantLanguages) {
+    discovered = addLanguageVariants(discovered, language);
+  }
+
+  return dedupeSourceItems(discovered);
 }
 
 export async function grabAndSaveMovieSources(
@@ -1735,7 +1749,7 @@ export async function grabAndSaveMovieSources(
 
   const { data: movieRow } = await db
     .from("movies")
-    .select("metadata,title,type,tmdb_id")
+    .select("metadata,title,type,tmdb_id,category_id")
     .eq("id", movieId)
     .maybeSingle();
   const movieTitle = String(movieRow?.title || "");
@@ -1743,11 +1757,20 @@ export async function grabAndSaveMovieSources(
   const effectiveLanguage = canonicalLanguage(options?.language) || metaLanguage;
   const mediaKind = movieMediaKind(movieRow);
   const tmdbId = await resolveMovieTmdbId(movieRow, mediaKind);
+  const wantsHindiVariants = await movieWantsHindiVariants(
+    db,
+    movieRow?.category_id,
+  );
+  const addMovieLanguageVariants = (items: GrabbedSourceItem[]) => {
+    let out = items;
+    if (effectiveLanguage) out = addLanguageVariants(out, effectiveLanguage);
+    if (wantsHindiVariants) out = addLanguageVariants(out, "Hindi");
+    return dedupeSourceItems(out);
+  };
 
   collected.push(
-    ...addLanguageVariants(
+    ...addMovieLanguageVariants(
       await buildTopGatewaySources(tmdbId, mediaKind, movieTitle),
-      effectiveLanguage,
     ),
   );
 
@@ -1761,13 +1784,14 @@ export async function grabAndSaveMovieSources(
     const inputItems = verifiedInput.filter(
       (item): item is GrabbedSourceItem => Boolean(item),
     );
-    collected.push(...inputItems, ...addLanguageVariants(inputItems, effectiveLanguage));
+    collected.push(...addMovieLanguageVariants(inputItems));
   }
 
   if (collected.length === 0 || !rawInput.trim() || options?.autoDiscover) {
     const discovered = await autoDiscoverSourcesForMovie(
       movieId,
       effectiveLanguage,
+      { forceHindiVariants: wantsHindiVariants },
     );
     collected.push(...discovered);
   }

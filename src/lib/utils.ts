@@ -99,6 +99,7 @@ export type ProviderKey =
   | "abyssplayer"
   | "bpxrpmvid"
   | "geffe"
+  | "plextream"
   | "youtube"
   | "hls"
   | "mp4"
@@ -417,6 +418,15 @@ const GATEWAY_PROVIDERS: {
     baseUrl: "https://geffe448mik.com",
     hostPattern: /(?:^|\.)geffe[0-9a-z-]*\.[a-z0-9.]+$/i,
   },
+  {
+    key: "plextream",
+    name: "PlexStream",
+    slug: "plextream",
+    quality: "HD",
+    priority: 21,
+    baseUrl: "https://plextream.work",
+    hostPattern: /(?:^|\.)plextream\.[a-z0-9.]+$/i,
+  },
 ];
 
 export function extractIframeSrc(input: string): string {
@@ -607,7 +617,7 @@ export function upgradeLegacyGatewayUrl(rawUrl: string): string {
 export function isSandboxIncompatibleHost(url: string): boolean {
   try {
     const host = new URL(url).hostname.replace(/^www\./i, "").toLowerCase();
-    return /(?:^|\.)(?:2embed|autoembed|player\.autoembed|vidlink|vidfast|vidsrc|vidsrcto|multiembed|streamingnow|superembed|moviesapi|nontongo|embed\.su|videasy|filemoon|streamwish|vidhide|doodstream|dood|mixdrop|streamtape|voe|vidguard|lulustream|mp4upload|vidrock|123movies|bpx\.strp2p|abyssplayer|bpx\.rpmvid|geffe)\b/i.test(
+    return /(?:^|\.)(?:2embed|autoembed|player\.autoembed|vidlink|vidfast|vidsrc|vidsrcto|multiembed|streamingnow|superembed|moviesapi|nontongo|embed\.su|videasy|filemoon|streamwish|vidhide|doodstream|dood|mixdrop|streamtape|voe|vidguard|lulustream|mp4upload|vidrock|123movies|bpx\.strp2p|abyssplayer|bpx\.rpmvid|geffe|plextream)\b/i.test(
       host,
     );
   } catch {
@@ -675,6 +685,8 @@ const SOURCE_LABEL_CANONICAL: Record<string, string> = {
   bpxrpmvid: "BPX RPMVid",
   "bpx rpmvid": "BPX RPMVid",
   geffe: "Geffe",
+  plextream: "PlexStream",
+  "plextream.work": "PlexStream",
   "open cinema": "Open Cinema",
   "official trailer": "Official Trailer",
   "adaptive hls": "Adaptive HLS",
@@ -705,7 +717,7 @@ function titleCaseSourceWord(word: string) {
 export function formatSourceLabel(label: string | null | undefined) {
   const raw = String(label || "").trim();
   if (!raw) return "";
-  const text = raw.split(/\s*(?:•|·|\||—|–|�?�)\s*/)[0]?.trim() || raw;
+  const text = raw.split(/\s*(?:•|●|·|\||—|–|�?�)\s*/)[0]?.trim() || raw;
   const canonical = SOURCE_LABEL_CANONICAL[text.toLowerCase()];
   if (canonical) return canonical;
   return text

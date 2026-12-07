@@ -24,7 +24,7 @@ import {
 import { SubmitButton } from "@/components/admin/submit-button";
 import { canonicalLanguage, LANGUAGES } from "@/lib/languages";
 import type { MovieSource, MovieSubtitle, Source } from "@/lib/types";
-import { parseSourceEpisode } from "@/lib/utils";
+import { formatSourceLabel, parseSourceEpisode } from "@/lib/utils";
 
 const typeIcon = {
   hls: Tv,
@@ -47,7 +47,7 @@ const SUPPORTED_HOSTS = [
   "FileMoon",
   "DoodStream",
   "VidHide",
-  "BPX/Abyss/Geffe (Hindi)",
+  "PlexStream (Hindi)",
   "123Movies",
   "HLS (.m3u8)",
   "MP4",
@@ -370,7 +370,7 @@ export function SourceManager({
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold text-white/85">
-                  {source.label}
+                  {formatSourceLabel(source.label)}
                 </p>
                 <p className="mt-0.5 truncate text-[11px] text-white/35">
                   {source.type.toUpperCase()}

@@ -62,15 +62,12 @@ interface PlayerEpisodeGroup {
 }
 
 const AUDIO_LANGUAGES = ["Hindi", "English"] as const;
-const PREFERRED_FIRST_SLUGS = new Set(["bpx-strp2p", "abyssplayer", "bpx-rpmvid", "geffe"]);
+const PREFERRED_FIRST_SLUGS = new Set(["plextream"]);
 
 function sourceProviderSlug(url: string) {
   try {
     const host = new URL(url).hostname.replace(/^www\./i, "").toLowerCase();
-    if (host.includes("bpx.strp2p")) return "bpx-strp2p";
-    if (host.includes("abyssplayer")) return "abyssplayer";
-    if (host.includes("bpx.rpmvid")) return "bpx-rpmvid";
-    if (host.includes("geffe")) return "geffe";
+    if (host.includes("plextream")) return "plextream";
     return host;
   } catch {
     return "";
@@ -92,7 +89,12 @@ function sourceIsHindi(source: MovieSource) {
 function matchesAudioLanguage(source: MovieSource, language: string) {
   if (language === "All") return true;
   if (language === "Hindi") return sourceIsHindi(source);
-  return canonicalLanguage(source.language) === language;
+  const canonical = canonicalLanguage(source.language);
+  if (language === "English") {
+    // Sources without a detected language default to English audio.
+    return canonical === "English" || canonical === null;
+  }
+  return canonical === language;
 }
 
 function sortSourcesByAudio(sources: MovieSource[]) {
@@ -584,7 +586,9 @@ export function Player({
     () => sortSourcesByAudio(rotateSources(episodeSources, episodeOffset)),
     [episodeSources, episodeOffset],
   );
-  const audioOptions = AUDIO_LANGUAGES;
+  const audioOptions = AUDIO_LANGUAGES.filter((language) =>
+    rotatedSources.some((source) => matchesAudioLanguage(source, language)),
+  );
   const showAudioSelect = rotatedSources.length > 0;
   const [activeLanguage, setActiveLanguage] = useState<string | null>(() => {
     const hasHindi = rotatedSources.some((source) => sourceIsHindi(source));

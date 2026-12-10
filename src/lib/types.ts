@@ -1,4 +1,4 @@
-export type MovieType = "movie" | "series";
+﻿export type MovieType = "movie" | "series";
 export type SourceType = "hls" | "mp4" | "embed" | "youtube" | "external";
 
 export interface Category {
@@ -119,6 +119,12 @@ export interface MovieMetadata {
     rent?: Provider[];
     buy?: Provider[];
   } | null;
+  keywords?: string[];
+  keywords_text?: string;
+  hashtags?: string[];
+  hashtags_text?: string;
+  seo_title?: string;
+  seo_description?: string;
 }
 
 export interface Provider {

@@ -1,5 +1,6 @@
-import { ADULT_GENRE } from "@/lib/genres";
+﻿import { ADULT_GENRE } from "@/lib/genres";
 import { canonicalLanguage } from "@/lib/languages";
+import { buildSeoMetadata, mergeSeoMetadata } from "@/lib/seo";
 import { slugify } from "@/lib/utils";
 import { getSiteSettings } from "@/lib/queries";
 import { createAdminClient } from "@/lib/db/client";
@@ -209,7 +210,7 @@ export async function importMovieFromTmdb(input: ImportInput) {
 
   const { data: existing } = await db
     .from("movies")
-    .select("id, slug, category_id")
+    .select("id, slug, category_id, metadata")
     .eq("tmdb_id", tmdbKey)
     .maybeSingle();
 
@@ -239,40 +240,67 @@ export async function importMovieFromTmdb(input: ImportInput) {
     ? [input.country, ...tmdbCountries.filter((item) => item !== input.country)]
     : tmdbCountries;
 
-  const metadata = {
-    tmdb_id: tmdbId,
-    media_type: mediaType,
-    collection: details.belongs_to_collection || null,
-    collection_checked: true,
-    original_language: details.original_language || null,
-    homepage: details.homepage || null,
-    tmdb_url: `https://www.themoviedb.org/${mediaType}/${tmdbId}`,
-    cast: (details.credits?.cast || []).slice(0, 12).map((member) => ({
-      id: member.id,
-      name: member.name,
-      character: member.character || null,
-      profile_path: member.profile_path || null,
-    })),
-    director,
-    production_companies: (details.production_companies || [])
-      .map((company) => company.name)
-      .slice(0, 6),
-    country: countries[0] || null,
+  const cast = (details.credits?.cast || []).slice(0, 12).map((member) => ({
+    id: member.id,
+    name: member.name,
+    character: member.character || null,
+    profile_path: member.profile_path || null,
+  }));
+  const productionCompanies = (details.production_companies || [])
+    .map((company) => company.name)
+    .slice(0, 6);
+  const languages = (details.spoken_languages || [])
+    .map((language) => language.english_name || language.name)
+    .filter(Boolean) as string[];
+  const tmdbKeywords = [
+    ...((details.keywords?.keywords || []).map((k) => k.name)),
+    ...((details.keywords?.results || []).map((k) => k.name)),
+  ].filter(Boolean);
+  const seo = buildSeoMetadata({
+    title,
+    originalTitle,
+    overview: details.overview || null,
+    type: mediaType === "tv" ? "series" : "movie",
+    releaseDate,
+    genres: (details.genres || []).map((genre) => genre.name),
     countries,
-    languages: (details.spoken_languages || [])
-      .map((language) => language.english_name || language.name)
-      .filter(Boolean),
-    seasons: details.number_of_seasons || null,
-    episodes: details.number_of_episodes || null,
-    watch_providers: watchRegion
-      ? {
-          link: watchRegion.link || null,
-          flatrate: providerGroups.flatrate,
-          rent: providerGroups.rent,
-          buy: providerGroups.buy,
-        }
-      : null,
-  };
+    languages,
+    cast: cast.map((member) => member.name),
+    director,
+    productionCompanies,
+    keywords: tmdbKeywords,
+  });
+
+  const baseMetadata = ((existing?.metadata || {}) as Record<string, unknown>);
+  const metadata = mergeSeoMetadata(
+    {
+      ...baseMetadata,
+      tmdb_id: tmdbId,
+      media_type: mediaType,
+      collection: details.belongs_to_collection || null,
+      collection_checked: true,
+      original_language: details.original_language || null,
+      homepage: details.homepage || null,
+      tmdb_url: `https://www.themoviedb.org/${mediaType}/${tmdbId}`,
+      cast,
+      director,
+      production_companies: productionCompanies,
+      country: countries[0] || null,
+      countries,
+      languages,
+      seasons: details.number_of_seasons || null,
+      episodes: details.number_of_episodes || null,
+      watch_providers: watchRegion
+        ? {
+            link: watchRegion.link || null,
+            flatrate: providerGroups.flatrate,
+            rent: providerGroups.rent,
+            buy: providerGroups.buy,
+          }
+        : null,
+    },
+    seo,
+  );
 
   const payload = {
     tmdb_id: tmdbKey,
@@ -331,7 +359,7 @@ export async function importMovieFromTmdb(input: ImportInput) {
   if (trailerUrl) {
     sources.push({
       movie_id: saved.id,
-      label: `Official Trailer${trailer?.name ? ` • ${trailer.name}` : ""}`,
+      label: `Official Trailer${trailer?.name ? ` – ${trailer.name}` : ""}`,
       url: trailerUrl,
       type: "youtube",
       quality: "HD",

@@ -45,14 +45,28 @@ export async function generateMetadata({
   const movie = await getMovieBySlug(slug);
   if (!movie) return { title: "Not found" };
 
+  const meta = movie.metadata || {};
+  const description =
+    meta.seo_description ||
+    movie.overview?.slice(0, 160) ||
+    `Watch ${movie.title} on Cinewood.`;
+  const keywords = Array.isArray(meta.keywords) ? meta.keywords.filter(Boolean) : [];
+  const title = meta.seo_title || movie.title;
+
   return {
-    title: movie.title,
-    description:
-      movie.overview?.slice(0, 155) ||
-      `Watch ${movie.title} on Cinewood.`,
+    title: { absolute: title },
+    description,
+    keywords,
     openGraph: {
-      title: movie.title,
-      description: movie.overview?.slice(0, 155) || undefined,
+      title,
+      description,
+      images: movie.backdrop_url || movie.poster_url || undefined,
+      type: movie.type === "series" ? "video.tv_show" : "video.movie",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
       images: movie.backdrop_url || movie.poster_url || undefined,
     },
   };
@@ -88,6 +102,13 @@ export default async function WatchPage({ params }: WatchPageProps) {
     getRelatedMovies(movie),
     getSiteSettings(),
   ]);
+
+  const seoKeywords = Array.isArray(movie.metadata?.keywords)
+    ? movie.metadata.keywords.filter(Boolean)
+    : [];
+  const seoHashtags = Array.isArray(movie.metadata?.hashtags)
+    ? movie.metadata.hashtags.filter(Boolean)
+    : [];
 
   const cast = (movie.metadata?.cast || []).filter((person) => person.id);
   const rating = formatRating(movie.vote_average);
@@ -266,6 +287,28 @@ export default async function WatchPage({ params }: WatchPageProps) {
             <p className="mt-4 whitespace-pre-line text-sm leading-7 text-white/60">
               {movie.overview || "No synopsis available."}
             </p>
+
+            {(seoKeywords.length > 0 || seoHashtags.length > 0) ? (
+              <div className="mt-5 border-t border-white/[0.07] pt-5">
+                {seoKeywords.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {seoKeywords.slice(0, 12).map((keyword) => (
+                      <span
+                        key={keyword}
+                        className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-1 text-[10px] font-semibold text-white/45"
+                      >
+                        {keyword}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                {seoHashtags.length > 0 ? (
+                  <p className="mt-3 text-[11px] leading-relaxed text-violet-300/65">
+                    {seoHashtags.slice(0, 10).join(" ")}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
             {movie.metadata?.director || cast.length > 0 ? (
               <div className="mt-6 grid gap-4 border-t border-white/[0.07] pt-5 text-sm sm:grid-cols-2">

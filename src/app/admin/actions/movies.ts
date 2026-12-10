@@ -8,6 +8,7 @@ import {
   ensureDefaultProvidersInRegistry,
   grabAndSaveMovieSources,
 } from "@/lib/source-grabber";
+import { buildSeoMetadata, mergeSeoMetadata } from "@/lib/seo";
 import { createAdminClient } from "@/lib/db/client";
 import type { MovieMetadata, MovieSubtitle } from "@/lib/types";
 import {
@@ -117,6 +118,47 @@ function metadataWithCategories(
   return metadata;
 }
 
+
+async function buildManualSeoMetadata(args: {
+  db: ReturnType<typeof createAdminClient>;
+  payload: {
+    title: string;
+    original_title: string | null;
+    overview: string | null;
+    type: "movie" | "series" | string;
+    release_date: string | null;
+  };
+  categoryIds: string[];
+  genreIds: string[];
+  baseMetadata?: MovieMetadata | null;
+}) {
+  const [categoryResult, genreResult] = await Promise.all([
+    args.categoryIds.length > 0
+      ? args.db.from("categories").select("name").in("id", args.categoryIds)
+      : Promise.resolve({ data: [] as { name: string }[] }),
+    args.genreIds.length > 0
+      ? args.db.from("genres").select("name").in("id", args.genreIds)
+      : Promise.resolve({ data: [] as { name: string }[] }),
+  ]);
+
+  const categoryNames = (categoryResult.data || []).map((row) => row.name);
+  const genreNames = (genreResult.data || []).map((row) => row.name);
+  const base = (args.baseMetadata || {}) as MovieMetadata;
+  return buildSeoMetadata({
+    title: args.payload.title,
+    originalTitle: args.payload.original_title,
+    overview: args.payload.overview,
+    type: args.payload.type,
+    releaseDate: args.payload.release_date,
+    genres: genreNames,
+    countries: [...(base.countries || []), ...(base.country ? [base.country] : [])],
+    languages: base.languages || (base.original_language ? [base.original_language] : []),
+    cast: (base.cast || []).map((member) => member.name),
+    director: base.director || null,
+    productionCompanies: base.production_companies || [],
+    keywords: categoryNames,
+  });
+}
 function revalidateAll(slug?: string) {
   revalidatePath("/", "layout");
   revalidatePath("/movies");
@@ -141,10 +183,17 @@ export async function createMovieAction(formData: FormData) {
   if (!(await hasUpcomingColumn(db))) {
     delete (payload as { upcoming?: boolean }).upcoming;
   }
-  const metadata = {
-    ...metadataWithCategories(null, parsed.categoryIds),
-    manual: true,
-  };
+  const seo = await buildManualSeoMetadata({
+    db,
+    payload: parsed.payload,
+    categoryIds: parsed.categoryIds,
+    genreIds: parsed.genreIds,
+    baseMetadata: null,
+  });
+  const metadata = mergeSeoMetadata(
+    { ...metadataWithCategories(null, parsed.categoryIds), manual: true },
+    seo,
+  );
   const { data: saved, error } = await db
     .from("movies")
     .insert({ ...payload, metadata })
@@ -197,11 +246,19 @@ export async function updateMovieAction(formData: FormData) {
     .select("metadata")
     .eq("id", id)
     .maybeSingle();
+  const existingMetadata = (existing?.metadata as MovieMetadata | null) || null;
+  const seo = await buildManualSeoMetadata({
+    db,
+    payload: parsed.payload,
+    categoryIds: parsed.categoryIds,
+    genreIds: parsed.genreIds,
+    baseMetadata: existingMetadata,
+  });
   const payload = {
     ...parsed.payload,
-    metadata: metadataWithCategories(
-      existing?.metadata as MovieMetadata | null,
-      parsed.categoryIds,
+    metadata: mergeSeoMetadata(
+      metadataWithCategories(existingMetadata, parsed.categoryIds),
+      seo,
     ),
   };
   if (!(await hasUpcomingColumn(db))) {

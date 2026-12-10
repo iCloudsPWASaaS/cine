@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/db/client";
+import { buildSeoMetadata, mergeSeoMetadata } from "@/lib/seo";
 import { SPECIAL_CATEGORIES } from "@/lib/special-categories";
 import type {
   BrowseFilters,
@@ -17,10 +18,16 @@ function relevanceScore(movie: Movie, query: string): number {
   const title = String(movie.title || "").toLowerCase();
   const original = String(movie.original_title || "").toLowerCase();
   const overview = String(movie.overview || "").toLowerCase();
+  const meta = (movie as unknown as { metadata?: { keywords_text?: string; hashtags_text?: string } }).metadata;
+  const keywords = String(meta?.keywords_text || "").toLowerCase();
+  const hashtags = String(meta?.hashtags_text || "").toLowerCase();
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const nTerm = norm(term);
 
-  if (title === term || original === term) return 100;
-  if (title.startsWith(term) || original.startsWith(term)) return 80;
-  if (title.includes(term) || original.includes(term)) return 60;
+  if (title === term || original === term) return 120;
+  if (title.startsWith(term) || original.startsWith(term)) return 95;
+  if (title.includes(term) || original.includes(term)) return 75;
+  if (keywords.includes(nTerm) || hashtags.includes(nTerm)) return 55;
   if (overview.includes(term)) return 20;
   return 0;
 }
@@ -425,7 +432,25 @@ export async function getMovieBySlug(
     categories = (categoryRows || []) as unknown as Category[];
   }
 
-  return { ...data, genres, sources: sourceRows, categories } as MovieWithTaxonomy;
+  const movie = { ...data, genres, sources: sourceRows, categories } as MovieWithTaxonomy;
+  const meta = (movie.metadata || {}) as MovieMetadata;
+  if (!meta.keywords_text || !meta.hashtags_text) {
+    const seo = buildSeoMetadata({
+      title: movie.title,
+      originalTitle: movie.original_title,
+      overview: movie.overview,
+      type: movie.type === "series" ? "series" : "movie",
+      releaseDate: movie.release_date,
+      genres: genres.map((g) => g.name),
+      countries: [...(meta.countries || []), ...(meta.country ? [meta.country] : [])],
+      languages: meta.languages || (meta.original_language ? [meta.original_language] : []),
+      cast: (meta.cast || []).map((c) => c.name),
+      director: meta.director || null,
+      productionCompanies: meta.production_companies || [],
+    });
+    movie.metadata = mergeSeoMetadata(meta as unknown as Record<string, unknown>, seo) as unknown as MovieMetadata;
+  }
+  return movie;
 }
 
 export async function getMovieSources(movieId: string): Promise<MovieSource[]> {
@@ -622,9 +647,15 @@ export async function browseMovies(
   if (filters.q) {
     const clean = filters.q.replace(/[(),*]/g, " ").trim();
     if (clean) {
-      query = query.or(
-        `title.ilike.%${clean}%,original_title.ilike.%${clean}%,overview.ilike.%${clean}%`,
-      );
+      const keyword = clean.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const ors = [
+        `title.ilike.%${clean}%`,
+        `original_title.ilike.%${clean}%`,
+        `overview.ilike.%${clean}%`,
+        `metadata->>keywords_text.ilike.%${keyword || clean}%`,
+        `metadata->>hashtags_text.ilike.%${keyword || clean}%`,
+      ];
+      query = query.or(ors.join(","));
     }
   }
 
@@ -935,7 +966,17 @@ export async function getAdminMovies(filters: {
   }
   if (filters.q) {
     const clean = filters.q.replace(/[(),*]/g, " ").trim();
-    if (clean) query = query.or(`title.ilike.%${clean}%,original_title.ilike.%${clean}%`);
+    if (clean) {
+      const keyword = clean.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      query = query.or(
+        [
+          `title.ilike.%${clean}%`,
+          `original_title.ilike.%${clean}%`,
+          `metadata->>keywords_text.ilike.%${keyword || clean}%`,
+          `metadata->>hashtags_text.ilike.%${keyword || clean}%`,
+        ].join(","),
+      );
+    }
   }
 
   query = query

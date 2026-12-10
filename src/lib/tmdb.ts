@@ -69,6 +69,7 @@ export interface TmdbDetails {
   };
   "watch/providers"?: { results?: Record<string, TmdbWatchRegion> };
   external_ids?: { imdb_id?: string | null };
+  keywords?: { keywords?: { name: string }[]; results?: { name: string }[] };
   production_companies?: { name: string }[];
   production_countries?: { name: string }[];
   spoken_languages?: { english_name?: string; name?: string }[];
@@ -168,7 +169,7 @@ export async function getTmdbDetails(
   return tmdbFetch<TmdbDetails>(
     `/${mediaType}/${tmdbId}`,
     {
-      append_to_response: "videos,credits,watch/providers,external_ids",
+      append_to_response: "videos,credits,watch/providers,external_ids,keywords",
       language: "en-US",
     },
     300,

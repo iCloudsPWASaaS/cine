@@ -6,6 +6,7 @@ export interface CatalogItem {
   backdrop_url?: string | null;
   type: string;
   release_date: string | null;
+  vote_average?: number | null;
 }
 
 const WATCHLIST_KEY = "cinewood:watchlist";

@@ -255,6 +255,7 @@ export default async function WatchPage({ params }: WatchPageProps) {
                   backdrop_url: movie.backdrop_url,
                   type: movie.type,
                   release_date: movie.release_date,
+                  vote_average: movie.vote_average,
                 }}
                 className="!static !h-10 !w-10 !opacity-100 !rounded-lg"
               />
@@ -271,6 +272,7 @@ export default async function WatchPage({ params }: WatchPageProps) {
               title={movie.title}
               type={movie.type}
               releaseDate={movie.release_date}
+              voteAverage={movie.vote_average}
               poster={movie.backdrop_url || movie.poster_url}
               sources={movie.sources}
               subtitles={(movie.metadata?.subtitles || []).filter(

@@ -48,6 +48,7 @@ interface PlayerProps {
   title: string;
   type: string;
   releaseDate?: string | null;
+  voteAverage?: number | null;
   poster?: string | null;
   sources: MovieSource[];
   subtitles?: MovieSubtitle[];
@@ -525,6 +526,7 @@ export function Player({
   title,
   type,
   releaseDate,
+  voteAverage,
   poster,
   sources,
   subtitles = [],
@@ -622,8 +624,9 @@ export function Player({
       backdrop_url: poster,
       type,
       release_date: releaseDate || null,
+      vote_average: voteAverage ?? null,
     }),
-    [slug, title, poster, type, releaseDate],
+    [slug, title, poster, type, releaseDate, voteAverage],
   );
   const getInitialPosition = useCallback(
     () => getResumePosition(slug),

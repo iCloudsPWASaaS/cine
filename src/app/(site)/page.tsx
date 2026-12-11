@@ -15,9 +15,7 @@ import {
 } from "@/components/site/local-library";
 import { LatestCarousel } from "@/components/site/latest-carousel";
 import { MovieRow } from "@/components/site/movie-row";
-import { SpecialCategorySection } from "@/components/site/special-category-section";
 import {
-  getCategories,
   getCategoriesWithMovies,
   getFeatured,
   getLatest,
@@ -26,7 +24,6 @@ import {
   getTrending,
   getUpcoming,
 } from "@/lib/queries";
-import { isSpecialCategory } from "@/lib/special-categories";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +37,6 @@ export default async function HomePage() {
     categoryRows,
     popularMovies,
     popularSeries,
-    categories,
   ] = await Promise.all([
     getFeatured(6),
     getTrending(15),
@@ -50,15 +46,11 @@ export default async function HomePage() {
     getCategoriesWithMovies(12),
     getPopularByType("movie", 12),
     getPopularByType("series", 12),
-    getCategories(),
   ]);
 
   const heroMovies =
     trending.length > 0 ? trending : featured.length > 0 ? featured : latest;
   const fallback = latest.length > 0 ? latest : featured;
-  const specialCategories = categories.filter((category) =>
-    isSpecialCategory(category.slug),
-  );
 
   if (featured.length === 0 && latest.length === 0) {
     return (
@@ -105,8 +97,6 @@ export default async function HomePage() {
         />
 
         <WatchlistRow />
-
-        <SpecialCategorySection categories={specialCategories} />
 
         <MovieRow
           title="Popular Movies"

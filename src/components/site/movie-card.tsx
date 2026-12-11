@@ -3,7 +3,7 @@ import { Play } from "lucide-react";
 import { MediaImage } from "@/components/site/media-image";
 import { WatchlistButton } from "@/components/site/watchlist-button";
 import type { Movie } from "@/lib/types";
-import { cn, mediaLabel, yearOf } from "@/lib/utils";
+import { cn, formatRating, yearOf } from "@/lib/utils";
 
 interface MovieCardProps {
   movie: Movie;
@@ -28,7 +28,7 @@ export function MovieCard({
             title={movie.title}
             className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
           />
-          <span className="absolute right-2 top-2 rounded bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+          <span className="absolute right-2 top-2 z-10 rounded bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
             HD
           </span>
 
@@ -40,30 +40,28 @@ export function MovieCard({
 
           {rank ? (
             <span
-              className="pointer-events-none absolute bottom-1 left-1 select-none font-sans text-[64px] font-black leading-[0.75] text-transparent"
-              style={{ WebkitTextStroke: "3px rgba(108,92,231,0.55)" }}
+              className="pointer-events-none absolute bottom-12 left-1.5 z-10 select-none font-sans text-[32px] font-black leading-[0.75] text-transparent"
+              style={{ WebkitTextStroke: "2px rgba(108,92,231,0.7)" }}
             >
               {rank}
             </span>
           ) : null}
-        </div>
 
-        <div className="px-0.5 pt-2">
-          <h3 className="truncate text-xs font-medium text-white sm:text-sm">
-            {movie.title}
-          </h3>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-site-dim">
-            <span>{yearOf(movie.release_date) || "—"}</span>
-            <span
-              className={cn(
-                "rounded px-1.5 py-0.5 text-[10px] font-semibold",
-                movie.type === "series"
-                  ? "bg-sky-500/25 text-sky-300"
-                  : "bg-violet-500/25 text-violet-300",
-              )}
-            >
-              {movie.type === "series" ? "TV" : mediaLabel(movie.type)}
-            </span>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/95 via-black/60 to-transparent px-2 pb-1.5 pt-10">
+            <h3 className="truncate text-[11px] font-semibold text-white sm:text-xs">
+              {movie.title}
+            </h3>
+            <div className="mt-0.5 flex items-center justify-between gap-2">
+              <span className="shrink-0 text-[10px] font-semibold text-white/70">
+                {yearOf(movie.release_date) || "—"}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-amber-300">
+                <span className="rounded-[3px] bg-amber-400 px-1 py-px text-[8px] font-black uppercase leading-none text-black">
+                  IMDb
+                </span>
+                {formatRating(movie.vote_average) || "—"}
+              </span>
+            </div>
           </div>
         </div>
       </Link>
@@ -78,6 +76,7 @@ export function MovieCard({
             backdrop_url: movie.backdrop_url,
             type: movie.type,
             release_date: movie.release_date,
+            vote_average: movie.vote_average,
           }}
           className="left-2 top-2"
         />

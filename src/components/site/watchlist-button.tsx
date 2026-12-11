@@ -43,9 +43,8 @@ export function WatchlistButton({
         setSaved(isWatchlisted(item.id));
       }}
       className={cn(
-        "grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-black/60 text-white/75 backdrop-blur transition hover:border-brand hover:bg-brand hover:text-white",
+        "absolute z-10 grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-black/60 text-white/75 backdrop-blur transition hover:border-brand hover:bg-brand hover:text-white",
         saved && "border-brand bg-brand text-white opacity-100",
-        "opacity-100 sm:opacity-0 sm:group-hover:opacity-100",
         className,
       )}
     >

@@ -417,61 +417,46 @@ body.player-web-fullscreen-open {
   background: var(--color-brand);
 }
 
-.hero-3d-swiper:not(.swiper-initialized) .swiper-slide {
-  width: 56%;
-  height: auto;
+.hero-coverflow-swiper {
+  width: 100%;
+  padding-top: 50px;
+  padding-bottom: 50px;
+  overflow: hidden;
 }
 
-@media (min-width: 480px) {
-  .hero-3d-swiper:not(.swiper-initialized) .swiper-slide {
-    width: 37%;
-  }
-}
-
-@media (min-width: 640px) {
-  .hero-3d-swiper:not(.swiper-initialized) .swiper-slide {
-    width: 25.5%;
-  }
-}
-
-@media (min-width: 1024px) {
-  .hero-3d-swiper:not(.swiper-initialized) .swiper-slide {
-    width: 18.7%;
-  }
-}
-
-@media (min-width: 1280px) {
-  .hero-3d-swiper:not(.swiper-initialized) .swiper-slide {
-    width: 15.6%;
-  }
-}
-
-.hero-3d-swiper .swiper-wrapper {
+.hero-coverflow-swiper .swiper-wrapper {
   will-change: transform;
 }
 
-.hero-3d-swiper .swiper-slide {
+.hero-coverflow-swiper .swiper-slide {
+  height: auto;
+  background-position: center;
+  background-size: cover;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 
-.hero-carousel-card {
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(37, 35, 82, 0.86);
-  box-shadow: 0 16px 40px -24px rgba(0, 0, 0, 0.9);
-  opacity: 0.65;
-  transform: translateZ(0);
-  will-change: opacity;
-  contain: paint;
+.hero-coverflow-swiper .swiper-slide img {
+  display: block;
+  width: 100%;
 }
 
-.hero-carousel-card:hover {
-  border-color: rgba(255, 255, 255, 0.2);
-  opacity: 0.9;
+.hero-coverflow-swiper .swiper-pagination {
+  bottom: 8px !important;
+  left: 0 !important;
+  width: 100% !important;
+  text-align: center !important;
 }
 
-.hero-3d-swiper .swiper-slide-active .hero-carousel-card {
-  border-color: rgba(108, 92, 231, 0.5);
-  box-shadow: 0 20px 50px -22px rgba(108, 92, 231, 0.55);
+.hero-coverflow-swiper .swiper-pagination-bullet {
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  background: #ffffff;
+  opacity: 0.2;
+}
+
+.hero-coverflow-swiper .swiper-pagination-bullet-active {
+  background: var(--color-brand);
   opacity: 1;
 }

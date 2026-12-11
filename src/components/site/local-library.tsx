@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Clock3, Play, Trash2, X } from "lucide-react";
 import { MediaImage } from "@/components/site/media-image";
+import { WatchlistButton } from "@/components/site/watchlist-button";
 import {
   clearProgress,
   PROGRESS_EVENT,
@@ -15,7 +16,7 @@ import {
   type CatalogItem,
   type ProgressItem,
 } from "@/lib/local-library";
-import { yearOf } from "@/lib/utils";
+import { formatRating, yearOf } from "@/lib/utils";
 
 function LocalCard({
   item,
@@ -41,8 +42,24 @@ function LocalCard({
               <Play size={17} fill="currentColor" className="ml-0.5" />
             </span>
           </div>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/95 via-black/60 to-transparent px-2 pb-2 pt-10">
+            <h3 className="truncate text-[11px] font-semibold text-white">
+              {item.title}
+            </h3>
+            <div className="mt-0.5 flex items-center justify-between gap-2">
+              <span className="shrink-0 text-[10px] font-semibold text-white/70">
+                {yearOf(item.release_date) || "—"}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-amber-300">
+                <span className="rounded-[3px] bg-amber-400 px-1 py-px text-[8px] font-black uppercase leading-none text-black">
+                  IMDb
+                </span>
+                {formatRating(item.vote_average) || "—"}
+              </span>
+            </div>
+          </div>
           {typeof progress === "number" ? (
-            <div className="absolute inset-x-0 bottom-0 h-1 bg-white/25">
+            <div className="absolute inset-x-0 bottom-0 z-20 h-1 bg-white/25">
               <div
                 className="h-full bg-brand"
                 style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
@@ -50,20 +67,15 @@ function LocalCard({
             </div>
           ) : null}
         </div>
-        <div className="px-0.5 pt-2">
-          <h3 className="truncate text-xs font-medium text-white">{item.title}</h3>
-          <p className="mt-0.5 text-[11px] text-site-dim">
-            {yearOf(item.release_date) || "—"} · {item.type === "series" ? "TV" : "Movie"}
-          </p>
-        </div>
       </Link>
+      <WatchlistButton item={item} className="left-2 top-2" />
       {onRemove ? (
         <button
           type="button"
           onClick={onRemove}
           aria-label={`Remove ${item.title}`}
           title="Remove"
-          className="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white/70 opacity-100 transition hover:bg-brand hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
+          className="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white/70 opacity-100 transition hover:bg-brand hover:text-white"
         >
           <X size={13} />
         </button>

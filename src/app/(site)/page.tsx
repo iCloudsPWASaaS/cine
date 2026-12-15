@@ -16,6 +16,7 @@ import {
 import { LatestCarousel } from "@/components/site/latest-carousel";
 import { MovieRow } from "@/components/site/movie-row";
 import {
+  getCarousel,
   getCategoriesWithMovies,
   getFeatured,
   getLatest,
@@ -29,6 +30,7 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const [
+    carousel,
     featured,
     trending,
     upcoming,
@@ -38,6 +40,7 @@ export default async function HomePage() {
     popularMovies,
     popularSeries,
   ] = await Promise.all([
+    getCarousel(20),
     getFeatured(6),
     getTrending(15),
     getUpcoming(12),
@@ -49,7 +52,13 @@ export default async function HomePage() {
   ]);
 
   const heroMovies =
-    trending.length > 0 ? trending : featured.length > 0 ? featured : latest;
+    carousel.length > 0
+      ? carousel
+      : trending.length > 0
+        ? trending
+        : featured.length > 0
+          ? featured
+          : latest;
   const fallback = latest.length > 0 ? latest : featured;
 
   if (featured.length === 0 && latest.length === 0) {

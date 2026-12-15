@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   CalendarClock,
+  Clapperboard,
   Eye,
   Pencil,
   Plus,
@@ -15,7 +16,7 @@ import {
 import { Flash } from "@/components/admin/flash";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { MediaImage } from "@/components/site/media-image";
-import { getAdminMovies } from "@/lib/queries";
+import { getAdminCarouselMovies, getAdminMovies } from "@/lib/queries";
 import type { Movie } from "@/lib/types";
 import { mediaLabel, yearOf } from "@/lib/utils";
 
@@ -38,7 +39,10 @@ export default async function AdminMoviesPage({
   const type = param(params.type);
   const page = Math.max(1, Number(param(params.page)) || 1);
 
-  const result = await getAdminMovies({ q, type, page });
+  const [result, carouselMovies] = await Promise.all([
+    getAdminMovies({ q, type, page }),
+    getAdminCarouselMovies(),
+  ]);
   const movies = result.movies as unknown as AdminMovieRow[];
   const totalPages = Math.max(1, Math.ceil(result.count / result.perPage));
 
@@ -74,6 +78,66 @@ export default async function AdminMoviesPage({
       <div className="mt-6">
         <Flash searchParams={params} />
       </div>
+
+      <section className="admin-card mb-5 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold">
+              <Clapperboard size={13} /> Homepage carousel
+            </p>
+            <p className="mt-1 text-xs text-white/40">
+              Select movies with the “Hero carousel” flag. These show in the top homepage slider.
+            </p>
+          </div>
+          <span className="badge border-white/10 text-white/45">
+            {carouselMovies.length} selected
+          </span>
+        </div>
+        {carouselMovies.length > 0 ? (
+          <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
+            {carouselMovies.map((movie) => (
+              <div
+                key={movie.id}
+                className="flex min-w-[260px] items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-2 pr-3"
+              >
+                <MediaImage
+                  src={movie.poster_url}
+                  alt={movie.title}
+                  title={movie.title}
+                  className="h-14 w-10 shrink-0 rounded-md object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/admin/movies/${movie.id}`}
+                    className="block truncate text-sm font-semibold text-white/85 hover:text-gold"
+                  >
+                    {movie.title}
+                  </Link>
+                  <p className="text-[11px] text-white/35">
+                    {yearOf(movie.release_date) || "—"} · {mediaLabel(movie.type)}
+                  </p>
+                </div>
+                <form action={toggleMovieFieldAction}>
+                  <input type="hidden" name="id" value={movie.id} />
+                  <input type="hidden" name="field" value="carousel" />
+                  <input type="hidden" name="value" value="false" />
+                  <input type="hidden" name="redirect_to" value="/admin/movies" />
+                  <SubmitButton
+                    className="btn-ghost !px-2.5 !py-2 text-[11px]"
+                    pendingText="…"
+                  >
+                    Remove
+                  </SubmitButton>
+                </form>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-3 text-xs text-white/35">
+            No carousel titles selected. Mark any title as “Hero carousel” (from its edit page or flags) to control the homepage slider.
+          </p>
+        )}
+      </section>
 
       <form
         action="/admin/movies"
@@ -185,7 +249,15 @@ export default async function AdminMoviesPage({
                           <CalendarClock size={10} /> U
                         </span>
                       ) : null}
-                      {!movie.featured && !movie.trending && !movie.upcoming ? (
+                      {movie.carousel ? (
+                        <span
+                          className="badge border-amber-400/25 text-amber-300"
+                          title="Homepage carousel"
+                        >
+                          <Clapperboard size={10} /> C
+                        </span>
+                      ) : null}
+                      {!movie.featured && !movie.trending && !movie.upcoming && !movie.carousel ? (
                         <span className="text-xs text-white/20">—</span>
                       ) : null}
                     </div>

@@ -41,6 +41,7 @@ export interface Movie {
   featured: boolean;
   trending: boolean;
   upcoming?: boolean;
+  carousel?: boolean;
   published: boolean;
   view_count: number;
   metadata: MovieMetadata;

@@ -57,6 +57,13 @@ async function hasUpcomingColumn(
   return !error;
 }
 
+async function hasCarouselColumn(
+  db: ReturnType<typeof createAdminClient>,
+) {
+  const { error } = await db.from("movies").select("carousel").limit(1);
+  return !error;
+}
+
 async function parseMovie(formData: FormData, excludeId?: string) {
   const title = text(formData, "title");
   if (!title) throw new Error("Title is required.");
@@ -95,6 +102,7 @@ async function parseMovie(formData: FormData, excludeId?: string) {
       featured: formData.get("featured") === "on",
       trending: formData.get("trending") === "on",
       upcoming: formData.get("upcoming") === "on",
+      carousel: formData.get("carousel") === "on",
       published: formData.get("published") === "on",
     },
     categoryIds,
@@ -183,6 +191,9 @@ export async function createMovieAction(formData: FormData) {
   if (!(await hasUpcomingColumn(db))) {
     delete (payload as { upcoming?: boolean }).upcoming;
   }
+  if (!(await hasCarouselColumn(db))) {
+    delete (payload as { carousel?: boolean }).carousel;
+  }
   const seo = await buildManualSeoMetadata({
     db,
     payload: parsed.payload,
@@ -264,6 +275,9 @@ export async function updateMovieAction(formData: FormData) {
   if (!(await hasUpcomingColumn(db))) {
     delete (payload as { upcoming?: boolean }).upcoming;
   }
+  if (!(await hasCarouselColumn(db))) {
+    delete (payload as { carousel?: boolean }).carousel;
+  }
   const { error } = await db
     .from("movies")
     .update(payload)
@@ -307,13 +321,16 @@ export async function toggleMovieFieldAction(formData: FormData) {
   const back = redirectTo.startsWith("/admin") ? redirectTo : "/admin/movies";
 
   if (!id) fail(back, "Missing movie id.");
-  if (!["published", "featured", "trending", "upcoming"].includes(field)) {
+  if (!["published", "featured", "trending", "upcoming", "carousel"].includes(field)) {
     fail(back, "Invalid field.");
   }
 
   const db = createAdminClient();
   if (field === "upcoming" && !(await hasUpcomingColumn(db))) {
     fail(back, "Run the database setup to enable upcoming titles.");
+  }
+  if (field === "carousel" && !(await hasCarouselColumn(db))) {
+    fail(back, "Run the database setup to enable homepage carousel.");
   }
   const { error } = await db
     .from("movies")

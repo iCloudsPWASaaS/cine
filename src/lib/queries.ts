@@ -46,6 +46,8 @@ const CARD_FIELDS = [
   "view_count",
   "featured",
   "trending",
+  "upcoming",
+  "carousel",
   "published",
   "overview",
   "category_id",
@@ -260,6 +262,20 @@ export async function getFeatured(limit = 5): Promise<Movie[]> {
     .order("created_at", { ascending: false })
     .limit(limit);
   return (fallback || []) as unknown as Movie[];
+}
+
+export async function getCarousel(limit = 20): Promise<Movie[]> {
+  const db = createAdminClient();
+  const { data, error } = await db
+    .from("movies")
+    .select(CARD_FIELDS)
+    .eq("published", true)
+    .eq("carousel", true)
+    .order("updated_at", { ascending: false })
+    .limit(limit);
+
+  if (error) return [];
+  return (data || []) as unknown as Movie[];
 }
 
 export async function getTrending(limit = 12): Promise<Movie[]> {
@@ -1029,6 +1045,23 @@ export async function getAdminMovieById(
     .filter((genre): genre is Genre => Boolean(genre));
 
   return { ...data, genres, sources: (sources || []) as MovieSource[] } as MovieWithTaxonomy;
+}
+
+export async function getAdminCarouselMovies(): Promise<
+  Pick<Movie, "id" | "title" | "slug" | "poster_url" | "type" | "release_date" | "updated_at">[]
+> {
+  const db = createAdminClient();
+  const { data, error } = await db
+    .from("movies")
+    .select("id, title, slug, poster_url, type, release_date, updated_at")
+    .eq("carousel", true)
+    .order("updated_at", { ascending: false })
+    .limit(30);
+  if (error) return [];
+  return (data || []) as unknown as Pick<
+    Movie,
+    "id" | "title" | "slug" | "poster_url" | "type" | "release_date" | "updated_at"
+  >[];
 }
 
 export async function getSources(): Promise<

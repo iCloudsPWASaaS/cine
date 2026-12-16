@@ -460,3 +460,14 @@ body.player-web-fullscreen-open {
   background: var(--color-brand);
   opacity: 1;
 }
+
+@keyframes heroBgFade {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 0.28;
+    transform: scale(1.01);
+  }
+}

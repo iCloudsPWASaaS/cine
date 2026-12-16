@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -22,6 +23,9 @@ export function LatestCarousel({ movies }: { movies: Movie[] }) {
 
   if (slides.length === 0) return null;
 
+  const activeMovie = slides[activeIndex] ?? slides[0];
+  const activeBg = activeMovie?.backdrop_url || activeMovie?.poster_url || "";
+
   const loop = slides.length > 4;
   const goTo = (index: number) => {
     const swiper = swiperRef.current;
@@ -32,8 +36,22 @@ export function LatestCarousel({ movies }: { movies: Movie[] }) {
   };
 
   return (
-    <section className="relative overflow-hidden pb-4 pt-24">
-      <div className="mx-auto w-full max-w-[1180px] px-4 sm:px-6">
+    <section className="relative overflow-hidden pb-2 pt-16 sm:pb-4 sm:pt-24">
+      <div className="pointer-events-none absolute inset-0">
+        {activeBg ? (
+          <img
+            key={activeBg}
+            src={activeBg}
+            alt=""
+            aria-hidden="true"
+            className="h-full w-full object-cover object-center saturate-100 animate-[heroBgFade_1.2s_ease-out_forwards] will-change-[transform,opacity]"
+          />
+        ) : null}
+        <div className="absolute inset-0 bg-background/35" />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/75 via-background/20 to-background" />
+        <div className="absolute inset-0 bg-gradient-to-r from-background/55 via-transparent to-background/55" />
+      </div>
+      <div className="relative mx-auto w-full max-w-[1180px] px-4 sm:px-6">
         <Swiper
           className="hero-coverflow-swiper"
           modules={[Autoplay, EffectCoverflow, FreeMode, Keyboard, Pagination]}
@@ -63,6 +81,7 @@ export function LatestCarousel({ movies }: { movies: Movie[] }) {
           }}
           onSwiper={(swiper) => {
             swiperRef.current = swiper;
+            setActiveIndex(swiper.realIndex);
           }}
           onSlideChange={(swiper) => setActiveIndex(swiper.realIndex)}
         >

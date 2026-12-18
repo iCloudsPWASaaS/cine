@@ -1739,6 +1739,93 @@ export async function autoDiscoverSourcesForMovie(
   return dedupeSourceItems(discovered);
 }
 
+export async function grabAndSaveHindiSourcesFromPage(
+  movieId: string,
+  pageUrl: string,
+): Promise<{ count: number; newCount: number; labels: string[] }> {
+  const rawInput = pageUrl.trim();
+  if (!rawInput) return { count: 0, newCount: 0, labels: [] };
+
+  const db = createAdminClient();
+  const { data: movieRow } = await db
+    .from("movies")
+    .select("title")
+    .eq("id", movieId)
+    .maybeSingle();
+  const movieTitle = String(movieRow?.title || "");
+
+  const fromInput = await grabSourcesFromInput(rawInput);
+  const pageUrlNorm = rawInput.replace(/\/+$/, "").toLowerCase();
+  const candidates = fromInput.filter((item) => {
+    const u = item.url.replace(/\/+$/, "").toLowerCase();
+    if (u === pageUrlNorm && /\/(?:watch|movie|series|tv|film|show)\b/i.test(u)) {
+      return false;
+    }
+    return true;
+  });
+
+  const verified = await Promise.all(
+    candidates.map(async (item) =>
+      (await verifySourcePlayable(item, movieTitle)) ? item : null,
+    ),
+  );
+  const grabbed = dedupeSourceItems(
+    verified
+      .filter((item): item is GrabbedSourceItem => Boolean(item))
+      .map((item) => ({
+        ...item,
+        language: "Hindi",
+        label: /\bhindi\b/i.test(item.label) ? item.label : `${item.label} • Hindi`,
+      })),
+  );
+
+  if (grabbed.length === 0) {
+    return { count: 0, newCount: 0, labels: [] };
+  }
+
+  await ensureDefaultProvidersInRegistry();
+
+  const [{ data: registryRows }, { data: existingRows }] = await Promise.all([
+    db.from("sources").select("id, slug"),
+    db.from("movie_sources").select("url").eq("movie_id", movieId),
+  ]);
+
+  const existingUrls = new Set(
+    (existingRows || []).map((row) => row.url as string),
+  );
+  const slugToId = new Map<string, string>(
+    (registryRows || []).map((row) => [row.slug as string, row.id as string]),
+  );
+
+  const rowsToUpsert = grabbed.map((item) => ({
+    movie_id: movieId,
+    source_id: slugToId.get(item.providerSlug) || null,
+    label: item.label,
+    url: item.url,
+    type: item.type,
+    quality: item.quality,
+    language: "Hindi",
+    priority: item.priority,
+    is_active: true,
+  }));
+
+  const newRows = rowsToUpsert.filter((row) => !existingUrls.has(row.url));
+
+  const { error } = await db
+    .from("movie_sources")
+    .upsert(rowsToUpsert, { onConflict: "movie_id,url" });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return {
+    count: rowsToUpsert.length,
+    newCount: newRows.length,
+    labels: (newRows.length > 0 ? newRows : rowsToUpsert).map((r) => r.label),
+  };
+}
+
 export async function grabAndSaveMovieSources(
   movieId: string,
   rawInput: string,

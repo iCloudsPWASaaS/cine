@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { canonicalLanguage } from "@/lib/languages";
 import {
   ensureDefaultProvidersInRegistry,
+  grabAndSaveHindiSourcesFromPage,
   grabAndSaveMovieSources,
 } from "@/lib/source-grabber";
 import { buildSeoMetadata, mergeSeoMetadata } from "@/lib/seo";
@@ -437,6 +438,48 @@ export async function grabMovieSourcesAction(formData: FormData) {
   done(
     back,
     `Imported ${addedCount} source${addedCount === 1 ? "" : "s"} (${result.labels.slice(0, 3).join(", ")}).`,
+  );
+}
+
+export async function grabHindiMovieSourcesAction(formData: FormData) {
+  await requireAdmin();
+  const movieId = text(formData, "movie_id");
+  const back = movieId ? `/admin/movies/${movieId}` : "/admin/movies";
+  if (!movieId) fail(back, "Missing movie id.");
+
+  const sourceUrl = text(formData, "source_url");
+  if (!sourceUrl) fail(back, "Paste a page URL to grab Hindi audio sources.");
+  try {
+    const parsed = new URL(sourceUrl);
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      fail(back, "Enter a valid http(s) page URL.");
+    }
+  } catch {
+    fail(back, "Enter a valid page URL.");
+  }
+
+  let result: { count: number; newCount: number; labels: string[] };
+  try {
+    result = await grabAndSaveHindiSourcesFromPage(movieId, sourceUrl);
+  } catch (error) {
+    fail(
+      back,
+      error instanceof Error ? error.message : "Could not grab Hindi sources.",
+    );
+  }
+
+  if (result.count === 0) {
+    fail(
+      back,
+      "No playable video sources found on that page. Make sure the page has an embed/stream source.",
+    );
+  }
+
+  revalidateAll();
+  const addedCount = result.newCount || result.count;
+  done(
+    back,
+    `Imported ${addedCount} Hindi source${addedCount === 1 ? "" : "s"} (${result.labels.slice(0, 3).join(", ")}).`,
   );
 }
 

@@ -16,6 +16,7 @@ import {
   addMovieSubtitleAction,
   deleteMovieSourceAction,
   deleteMovieSubtitleAction,
+  grabHindiMovieSourcesAction,
   grabMovieSourcesAction,
   setMovieSourceLanguageAction,
   toggleMovieSourceAction,
@@ -93,6 +94,10 @@ export function SourceManager({
     .map(([season, episodes]) => ({ season, episodes }))
     .sort((a, b) => a.season - b.season);
 
+  const hindiSources = sources.filter(
+    (source) => canonicalLanguage(source.language) === "Hindi",
+  );
+
   return (
     <section className="admin-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -139,7 +144,7 @@ export function SourceManager({
           <input
             id="grab-source-input"
             name="source_input"
-            placeholder="Optional: paste an extra StreamWish / FileMoon / DoodStream / VidHide link, .m3u8 or page URL — bot discovery always runs…"
+            placeholder="Optional: paste an extra StreamWish / FileMoon / DoodStream / VidHide link, .m3u8 or page URL — bot discovery always runs"
             className="input h-11 flex-1"
           />
           <select
@@ -157,7 +162,7 @@ export function SourceManager({
           </select>
           <SubmitButton
             className="btn-gold h-11 shrink-0"
-            pendingText="Grabbing…"
+            pendingText="Grabbing..."
           >
             <Wand2 size={15} /> Grab source
           </SubmitButton>
@@ -172,10 +177,130 @@ export function SourceManager({
           override. Share links
           (<code className="text-white/55">/d/</code>,{" "}
           <code className="text-white/55">/f/</code>,{" "}
-          <code className="text-white/55">/v/</code> →{" "}
+          <code className="text-white/55">/v/</code> to{" "}
           <code className="text-white/55">/e/</code>) are normalized
           automatically.
         </p>
+      </form>
+
+      <form
+        action={grabHindiMovieSourcesAction}
+        className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.06] p-4"
+      >
+        <input type="hidden" name="movie_id" value={movieId} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label
+            className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.14em] text-emerald-300"
+            htmlFor="hindi-source-url"
+          >
+            <Sparkles size={13} /> Hindi audio (page link)
+          </label>
+          <span className="badge border-emerald-400/25 text-emerald-200/80">
+            {hindiSources.length} Hindi source{hindiSources.length === 1 ? "" : "s"}
+          </span>
+        </div>
+        <p className="mt-1 text-[11px] text-white/40">
+          Paste a watch-page link. We’ll find its video/embed sources and add
+          them as <span className="text-emerald-200">Hindi</span> audio only.
+        </p>
+        <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
+          <input
+            id="hindi-source-url"
+            name="source_url"
+            type="url"
+            required
+            placeholder="https://banglaplex.one/watch/avengers-doomsday.html"
+            className="input h-11 flex-1"
+          />
+          <SubmitButton
+            className="h-11 shrink-0 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-4 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/25"
+            pendingText="Grabbing..."
+          >
+            <Wand2 size={15} /> Grab Hindi sources
+          </SubmitButton>
+        </div>
+        <p className="mt-2 text-[11px] text-white/35">
+          Finds playable sources from that page and merges them into this movie
+          as Hindi audio. Paste more links anytime — new sources merge into the
+          same list below.
+        </p>
+
+        <div className="mt-4 border-t border-emerald-400/15 pt-3">
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200/60">
+            Hindi video sources
+          </p>
+          {hindiSources.length === 0 ? (
+            <p className="rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-xs text-white/35">
+              No Hindi sources yet. Paste a page link above to grab and merge.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {hindiSources.map((source) => {
+                const Icon = typeIcon[source.type] || Play;
+                return (
+                  <div
+                    key={`hindi-${source.id}`}
+                    className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-400/15 bg-black/20 px-3 py-2.5"
+                  >
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-300">
+                      <Icon size={14} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-white/85">
+                        {formatSourceLabel(source.label)}
+                      </p>
+                      <p className="truncate text-[10px] text-white/30">
+                        {source.type.toUpperCase()}
+                        {source.quality ? ` • ${source.quality}` : ""} • Hindi
+                      </p>
+                      <p className="truncate text-[10px] text-white/20">
+                        {source.url}
+                      </p>
+                    </div>
+                    <span
+                      className={`badge shrink-0 ${
+                        source.is_active
+                          ? "border-emerald-500/25 text-emerald-300"
+                          : "border-white/10 text-white/35"
+                      }`}
+                    >
+                      {source.is_active ? "Active" : "Hidden"}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <form action={toggleMovieSourceAction}>
+                        <input type="hidden" name="id" value={source.id} />
+                        <input type="hidden" name="movie_id" value={movieId} />
+                        <input
+                          type="hidden"
+                          name="active"
+                          value={source.is_active ? "false" : "true"}
+                        />
+                        <SubmitButton
+                          className="btn-ghost !px-2.5 !py-1.5 text-xs"
+                          pendingText="…"
+                        >
+                          <Power size={12} />
+                          {source.is_active ? "Hide" : "Show"}
+                        </SubmitButton>
+                      </form>
+                      <form action={deleteMovieSourceAction}>
+                        <input type="hidden" name="id" value={source.id} />
+                        <input type="hidden" name="movie_id" value={movieId} />
+                        <SubmitButton
+                          className="btn-danger !px-2.5 !py-1.5 text-xs"
+                          pendingText="…"
+                          confirm="Remove this source?"
+                        >
+                          <Trash2 size={12} />
+                        </SubmitButton>
+                      </form>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </form>
 
       {episodeGroups.length > 0 ? (

@@ -490,26 +490,6 @@ async function extractIndStreamSourceFromPage(
   };
 }
 
-function titleFromPageUrl(pageUrl: string): string | null {
-  try {
-    const parsed = new URL(pageUrl);
-    const segments = parsed.pathname.split("/").filter(Boolean);
-    const last = segments[segments.length - 1] || "";
-    const title = decodeURIComponent(last)
-      .replace(/\.(?:html?|php|asp(?:x)?)$/i, "")
-      .replace(/^\d+[-_.\s]+/, "")
-      .replace(/[-_+]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!title || /^(?:watch|movie|movies|tv|series|film|show|video|embed)$/i.test(title)) {
-      return null;
-    }
-    return title;
-  } catch {
-    return null;
-  }
-}
-
 function normalizeTitleTokens(title: string): string[] {
   return title
     .toLowerCase()
@@ -1904,34 +1884,11 @@ export async function grabAndSaveSourcesFromPage(
     };
   };
 
-  let grabbed = dedupeSourceItems(
+  const grabbed = dedupeSourceItems(
     verified
       .filter((item): item is GrabbedSourceItem => Boolean(item))
       .map(tagItem),
   );
-
-  if (grabbed.length === 0) {
-    const mediaKind = movieMediaKind(movieRow);
-    const pageTitle = titleFromPageUrl(rawInput);
-    const movieTokens = normalizeTitleTokens(movieTitle).join(" ");
-    const pageTokens = normalizeTitleTokens(pageTitle || "").join(" ");
-    const fallbackMovie =
-      pageTitle && pageTokens && pageTokens !== movieTokens
-        ? { ...movieRow, title: pageTitle, tmdb_id: null }
-        : movieRow;
-    const fallbackTitle = pageTitle && pageTokens && pageTokens !== movieTokens
-      ? pageTitle
-      : movieTitle;
-    const tmdbAbs = await resolveMovieTmdbId(fallbackMovie, mediaKind);
-    const fallbackItems = await buildTopGatewaySources(
-      tmdbAbs,
-      mediaKind,
-      fallbackTitle,
-    );
-    grabbed = dedupeSourceItems(
-      addLanguageVariants(fallbackItems, forcedLanguage).map(tagItem),
-    );
-  }
 
   if (grabbed.length === 0) {
     return { count: 0, newCount: 0, labels: [] };

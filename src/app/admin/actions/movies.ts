@@ -455,11 +455,15 @@ export async function grabHindiMovieSourcesAction(formData: FormData) {
       fail(back, "Enter a valid http(s) page URL.");
     }
     const host = parsed.hostname.toLowerCase();
-    if (!host.includes("banglaplex")) {
-      fail(back, "Hindi page link must be from banglaplex.");
+    const allowedHosts = ["banglaplex", "moviesmela"];
+    if (!allowedHosts.some((allowed) => host.split(".").includes(allowed))) {
+      fail(back, "Hindi page link must be from banglaplex or moviesmela.");
     }
   } catch (error) {
-    if (error instanceof Error && /banglaplex|http\(s\)|valid page URL/i.test(error.message)) {
+    if (
+      error instanceof Error &&
+      /banglaplex|moviesmela|http\(s\)|valid page URL/i.test(error.message)
+    ) {
       fail(back, error.message);
     }
     fail(back, "Enter a valid page URL.");

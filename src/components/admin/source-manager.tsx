@@ -198,8 +198,8 @@ export function SourceManager({
             </span>
           </div>
           <p className="mt-1 text-[11px] text-white/40">
-            Paste a watch-page link (banglaplex). We’ll find its video/embed
-            sources and add them as{" "}
+            Paste a banglaplex or moviesmela watch-page link. We’ll find its
+            video/embed sources and add them as{" "}
             <span className="text-emerald-200">Hindi</span> audio only.
           </p>
           <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
@@ -208,7 +208,7 @@ export function SourceManager({
               name="source_url"
               type="url"
               required
-              placeholder="https://banglaplex.one/watch/avengers-doomsday.html"
+              placeholder="https://banglaplex.one/watch/... or https://www.moviesmela.com/..."
               className="input h-11 flex-1"
             />
             <SubmitButton
@@ -220,8 +220,8 @@ export function SourceManager({
           </div>
           <p className="mt-2 text-[11px] text-white/35">
             Finds playable sources from that page and merges them into this movie
-            as Hindi audio. Paste more banglaplex links anytime — new sources
-            merge into the same list below.
+            as Hindi audio. Paste more banglaplex/moviesmela links anytime —
+            new sources merge into the same list below.
           </p>
         </form>
 

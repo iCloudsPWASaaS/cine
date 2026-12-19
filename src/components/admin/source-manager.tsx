@@ -183,48 +183,47 @@ export function SourceManager({
         </p>
       </form>
 
-      <form
-        action={grabHindiMovieSourcesAction}
-        className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.06] p-4"
-      >
-        <input type="hidden" name="movie_id" value={movieId} />
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label
-            className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.14em] text-emerald-300"
-            htmlFor="hindi-source-url"
-          >
-            <Sparkles size={13} /> Hindi audio (page link)
-          </label>
-          <span className="badge border-emerald-400/25 text-emerald-200/80">
-            {hindiSources.length} Hindi source{hindiSources.length === 1 ? "" : "s"}
-          </span>
-        </div>
-        <p className="mt-1 text-[11px] text-white/40">
-          Paste a watch-page link (banglaplex). We’ll find its video/embed
-          sources and add them as{" "}
-          <span className="text-emerald-200">Hindi</span> audio only.
-        </p>
-        <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
-          <input
-            id="hindi-source-url"
-            name="source_url"
-            type="url"
-            required
-            placeholder="https://banglaplex.one/watch/avengers-doomsday.html"
-            className="input h-11 flex-1"
-          />
-          <SubmitButton
-            className="h-11 shrink-0 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-4 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/25"
-            pendingText="Grabbing..."
-          >
-            <Wand2 size={15} /> Grab Hindi sources
-          </SubmitButton>
-        </div>
-        <p className="mt-2 text-[11px] text-white/35">
-          Finds playable sources from that page and merges them into this movie
-          as Hindi audio. Paste more banglaplex links anytime — new sources
-          merge into the same list below.
-        </p>
+      <div className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.06] p-4">
+        <form action={grabHindiMovieSourcesAction}>
+          <input type="hidden" name="movie_id" value={movieId} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.14em] text-emerald-300"
+              htmlFor="hindi-source-url"
+            >
+              <Sparkles size={13} /> Hindi audio (page link)
+            </label>
+            <span className="badge border-emerald-400/25 text-emerald-200/80">
+              {hindiSources.length} Hindi source{hindiSources.length === 1 ? "" : "s"}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] text-white/40">
+            Paste a watch-page link (banglaplex). We’ll find its video/embed
+            sources and add them as{" "}
+            <span className="text-emerald-200">Hindi</span> audio only.
+          </p>
+          <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
+            <input
+              id="hindi-source-url"
+              name="source_url"
+              type="url"
+              required
+              placeholder="https://banglaplex.one/watch/avengers-doomsday.html"
+              className="input h-11 flex-1"
+            />
+            <SubmitButton
+              className="h-11 shrink-0 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-4 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/25"
+              pendingText="Grabbing..."
+            >
+              <Wand2 size={15} /> Grab Hindi sources
+            </SubmitButton>
+          </div>
+          <p className="mt-2 text-[11px] text-white/35">
+            Finds playable sources from that page and merges them into this movie
+            as Hindi audio. Paste more banglaplex links anytime — new sources
+            merge into the same list below.
+          </p>
+        </form>
 
         <div className="mt-4 border-t border-emerald-400/15 pt-3">
           <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200/60">
@@ -302,7 +301,7 @@ export function SourceManager({
             </div>
           )}
         </div>
-      </form>
+      </div>
 
       {episodeGroups.length > 0 ? (
         <div className="mt-4 rounded-2xl border border-violet-500/20 bg-violet-500/[0.05] p-4">

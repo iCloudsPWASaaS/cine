@@ -16,7 +16,6 @@ import {
   addMovieSubtitleAction,
   deleteMovieSourceAction,
   deleteMovieSubtitleAction,
-  grabAlternativeMovieSourcesAction,
   grabHindiMovieSourcesAction,
   grabMovieSourcesAction,
   setMovieSourceLanguageAction,
@@ -97,9 +96,6 @@ export function SourceManager({
 
   const hindiSources = sources.filter(
     (source) => canonicalLanguage(source.language) === "Hindi",
-  );
-  const alternativeSources = sources.filter(
-    (source) => /alternative/i.test(source.label || ""),
   );
 
   return (
@@ -204,8 +200,8 @@ export function SourceManager({
           </span>
         </div>
         <p className="mt-1 text-[11px] text-white/40">
-          Paste a watch-page link (e.g. banglaplex, hdmoviesfull). We’ll find
-          its video/embed sources and add them as{" "}
+          Paste a watch-page link (banglaplex). We’ll find its video/embed
+          sources and add them as{" "}
           <span className="text-emerald-200">Hindi</span> audio only.
         </p>
         <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
@@ -214,7 +210,7 @@ export function SourceManager({
             name="source_url"
             type="url"
             required
-            placeholder="https://banglaplex.one/watch/avengers-doomsday.html or https://hdmoviesfull.com/..."
+            placeholder="https://banglaplex.one/watch/avengers-doomsday.html"
             className="input h-11 flex-1"
           />
           <SubmitButton
@@ -226,8 +222,8 @@ export function SourceManager({
         </div>
         <p className="mt-2 text-[11px] text-white/35">
           Finds playable sources from that page and merges them into this movie
-          as Hindi audio. Paste more links (banglaplex, hdmoviesfull, etc.)
-          anytime — new sources merge into the same list below.
+          as Hindi audio. Paste more banglaplex links anytime — new sources
+          merge into the same list below.
         </p>
 
         <div className="mt-4 border-t border-emerald-400/15 pt-3">
@@ -257,125 +253,6 @@ export function SourceManager({
                       <p className="truncate text-[10px] text-white/30">
                         {source.type.toUpperCase()}
                         {source.quality ? ` • ${source.quality}` : ""} • Hindi
-                      </p>
-                      <p className="truncate text-[10px] text-white/20">
-                        {source.url}
-                      </p>
-                    </div>
-                    <span
-                      className={`badge shrink-0 ${
-                        source.is_active
-                          ? "border-emerald-500/25 text-emerald-300"
-                          : "border-white/10 text-white/35"
-                      }`}
-                    >
-                      {source.is_active ? "Active" : "Hidden"}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <form action={toggleMovieSourceAction}>
-                        <input type="hidden" name="id" value={source.id} />
-                        <input type="hidden" name="movie_id" value={movieId} />
-                        <input
-                          type="hidden"
-                          name="active"
-                          value={source.is_active ? "false" : "true"}
-                        />
-                        <SubmitButton
-                          className="btn-ghost !px-2.5 !py-1.5 text-xs"
-                          pendingText="…"
-                        >
-                          <Power size={12} />
-                          {source.is_active ? "Hide" : "Show"}
-                        </SubmitButton>
-                      </form>
-                      <form action={deleteMovieSourceAction}>
-                        <input type="hidden" name="id" value={source.id} />
-                        <input type="hidden" name="movie_id" value={movieId} />
-                        <SubmitButton
-                          className="btn-danger !px-2.5 !py-1.5 text-xs"
-                          pendingText="…"
-                          confirm="Remove this source?"
-                        >
-                          <Trash2 size={12} />
-                        </SubmitButton>
-                      </form>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </form>
-
-      <form
-        action={grabAlternativeMovieSourcesAction}
-        className="mt-4 rounded-2xl border border-sky-400/25 bg-sky-500/[0.06] p-4"
-      >
-        <input type="hidden" name="movie_id" value={movieId} />
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label
-            className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.14em] text-sky-300"
-            htmlFor="alternative-source-url"
-          >
-            <Sparkles size={13} /> Alternative (page link)
-          </label>
-          <span className="badge border-sky-400/25 text-sky-200/80">
-            {alternativeSources.length} alternative source{alternativeSources.length === 1 ? "" : "s"}
-          </span>
-        </div>
-        <p className="mt-1 text-[11px] text-white/40">
-          Paste a watch-page link (e.g. 0123movies). We’ll scrape and merge its
-          playable video sources here.
-        </p>
-        <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
-          <input
-            id="alternative-source-url"
-            name="source_url"
-            type="url"
-            required
-            placeholder="https://0123movies9.lol/movies/a-thought-of-ecstasy/"
-            className="input h-11 flex-1"
-          />
-          <SubmitButton
-            className="h-11 shrink-0 rounded-xl border border-sky-400/30 bg-sky-500/15 px-4 text-sm font-bold text-sky-100 transition hover:bg-sky-500/25"
-            pendingText="Grabbing..."
-          >
-            <Wand2 size={15} /> Grab alternative sources
-          </SubmitButton>
-        </div>
-        <p className="mt-2 text-[11px] text-white/35">
-          Finds playable sources from that page and merges them into this movie.
-          Paste more links anytime — new sources merge into the same list below.
-        </p>
-
-        <div className="mt-4 border-t border-sky-400/15 pt-3">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200/60">
-            Alternative video sources
-          </p>
-          {alternativeSources.length === 0 ? (
-            <p className="rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-xs text-white/35">
-              No alternative sources yet. Paste a page link above to grab and merge.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {alternativeSources.map((source) => {
-                const Icon = typeIcon[source.type] || Play;
-                return (
-                  <div
-                    key={`alt-${source.id}`}
-                    className="flex flex-wrap items-center gap-3 rounded-xl border border-sky-400/15 bg-black/20 px-3 py-2.5"
-                  >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-sky-500/10 text-sky-300">
-                      <Icon size={14} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-white/85">
-                        {formatSourceLabel(source.label)}
-                      </p>
-                      <p className="truncate text-[10px] text-white/30">
-                        {source.type.toUpperCase()}
-                        {source.quality ? ` • ${source.quality}` : ""} • Alternative
                       </p>
                       <p className="truncate text-[10px] text-white/20">
                         {source.url}

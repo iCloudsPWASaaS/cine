@@ -8,6 +8,7 @@ import {
   ensureDefaultProvidersInRegistry,
   grabAndSaveHindiSourcesFromPage,
   grabAndSaveMovieSources,
+  grabAndSaveSourcesFromPage,
 } from "@/lib/source-grabber";
 import { buildSeoMetadata, mergeSeoMetadata } from "@/lib/seo";
 import { createAdminClient } from "@/lib/db/client";
@@ -454,7 +455,15 @@ export async function grabHindiMovieSourcesAction(formData: FormData) {
     if (!["http:", "https:"].includes(parsed.protocol)) {
       fail(back, "Enter a valid http(s) page URL.");
     }
-  } catch {
+    const host = parsed.hostname.toLowerCase();
+    const allowed = host.includes("banglaplex") || host.includes("hdmovies");
+    if (!allowed) {
+      fail(back, "Hindi page link must be from banglaplex or hdmovies.");
+    }
+  } catch (error) {
+    if (error instanceof Error && /banglaplex|hdmovies|http\(s\)|valid page URL/i.test(error.message)) {
+      fail(back, error.message);
+    }
     fail(back, "Enter a valid page URL.");
   }
 
@@ -480,6 +489,57 @@ export async function grabHindiMovieSourcesAction(formData: FormData) {
   done(
     back,
     `Imported ${addedCount} Hindi source${addedCount === 1 ? "" : "s"} (${result.labels.slice(0, 3).join(", ")}).`,
+  );
+}
+
+export async function grabAlternativeMovieSourcesAction(formData: FormData) {
+  await requireAdmin();
+  const movieId = text(formData, "movie_id");
+  const back = movieId ? `/admin/movies/${movieId}` : "/admin/movies";
+  if (!movieId) fail(back, "Missing movie id.");
+
+  const sourceUrl = text(formData, "source_url");
+  if (!sourceUrl) fail(back, "Paste a page URL to grab alternative sources.");
+  try {
+    const parsed = new URL(sourceUrl);
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      fail(back, "Enter a valid http(s) page URL.");
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (!host.includes("123movies")) {
+      fail(back, "Alternative page link must be from 123movies.");
+    }
+  } catch (error) {
+    if (error instanceof Error && /123movies|http\(s\)|valid page URL/i.test(error.message)) {
+      fail(back, error.message);
+    }
+    fail(back, "Enter a valid page URL.");
+  }
+
+  let result: { count: number; newCount: number; labels: string[] };
+  try {
+    result = await grabAndSaveSourcesFromPage(movieId, sourceUrl, {
+      labelTag: "Alternative",
+    });
+  } catch (error) {
+    fail(
+      back,
+      error instanceof Error ? error.message : "Could not grab alternative sources.",
+    );
+  }
+
+  if (result.count === 0) {
+    fail(
+      back,
+      "No playable video sources found on that page. Make sure the page has an embed/stream source.",
+    );
+  }
+
+  revalidateAll();
+  const addedCount = result.newCount || result.count;
+  done(
+    back,
+    `Imported ${addedCount} alternative source${addedCount === 1 ? "" : "s"} (${result.labels.slice(0, 3).join(", ")}).`,
   );
 }
 

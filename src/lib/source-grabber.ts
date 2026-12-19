@@ -418,6 +418,98 @@ function extractCandidateUrlsFromHtml(html: string, pageUrl: string): string[] {
   return Array.from(new Set(found));
 }
 
+function isTrailerUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
+    if (
+      /(?:^|\.)(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(host)
+    ) {
+      return true;
+    }
+    return /(?:^|[./_-])(?:trailer|teaser|preview|promo)(?:[./_?!#-]|$)/i.test(
+      parsed.pathname + parsed.search,
+    );
+  } catch {
+    return /youtu(?:\.be|be\.com)/i.test(url);
+  }
+}
+
+async function extractIndStreamSourceFromPage(
+  html: string,
+  pageUrl: string,
+): Promise<GrabbedSourceItem | null> {
+  const configMatch = html.match(
+    /IndStreamPlayerConfigs\s*=\s*\{([\s\S]*?)\}/i,
+  );
+  const sourceMatch = configMatch?.[1].match(/\bsrc\s*:\s*["']([^"']+)["']/i);
+  const scriptMatch = html.match(
+    /<script[^>]+src=["']([^"']*player\.js[^"']*)["']/i,
+  );
+  if (!sourceMatch?.[1] || !scriptMatch?.[1]) return null;
+
+  const scriptUrl = resolveUrl(scriptMatch[1], pageUrl);
+  if (!scriptUrl) return null;
+
+  let domain: string | null = null;
+  try {
+    const response = await fetch(scriptUrl, {
+      headers: {
+        "User-Agent": BROWSER_UA,
+        Accept: "application/javascript,text/javascript,*/*",
+        Referer: `${new URL(pageUrl).origin}/`,
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (response.ok) {
+      const script = await response.text();
+      domain =
+        script.match(/AwsIndStreamDomain\s*=\s*["']([^"']+)["']/i)?.[1] || null;
+    }
+  } catch {
+    return null;
+  }
+  if (!domain) return null;
+
+  const trMatch = configMatch?.[1].match(
+    /\btr\s*:\s*(?:false|0|["'](?:0|false)["']|(\d+))/i,
+  );
+  const tr = trMatch?.[1] && Number(trMatch[1]) > 0 ? `?tr=${Number(trMatch[1])}` : "";
+  const baseUrl = domain.replace(/\/+$/, "");
+
+  return {
+    label: "IndStream • Super Player • HD",
+    url: `${baseUrl}/play/${encodeURIComponent(sourceMatch[1])}${tr}`,
+    type: "embed",
+    quality: "HD",
+    language: null,
+    priority: 26,
+    providerSlug: "indstream",
+    providerName: "IndStream",
+    baseUrl,
+  };
+}
+
+function titleFromPageUrl(pageUrl: string): string | null {
+  try {
+    const parsed = new URL(pageUrl);
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    const last = segments[segments.length - 1] || "";
+    const title = decodeURIComponent(last)
+      .replace(/\.(?:html?|php|asp(?:x)?)$/i, "")
+      .replace(/^\d+[-_.\s]+/, "")
+      .replace(/[-_+]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!title || /^(?:watch|movie|movies|tv|series|film|show|video|embed)$/i.test(title)) {
+      return null;
+    }
+    return title;
+  } catch {
+    return null;
+  }
+}
+
 function normalizeTitleTokens(title: string): string[] {
   return title
     .toLowerCase()
@@ -830,8 +922,15 @@ async function inspectPageUrl(
       }
 
       const html = await response.text();
+      const indStreamSource = await extractIndStreamSourceFromPage(
+        html,
+        pageUrl,
+      );
+      if (indStreamSource) results.push(indStreamSource);
+
       const candidates = extractCandidateUrlsFromHtml(html, pageUrl);
       for (const candidate of candidates) {
+        if (isTrailerUrl(candidate)) continue;
         const detected = detectSourceProvider(candidate);
         if (!detected) continue;
 
@@ -852,7 +951,11 @@ async function inspectPageUrl(
   for (const nestedUrl of nestedPages) {
     const nestedItems = await inspectPageUrl(nestedUrl, depth + 1);
     for (const item of nestedItems) {
-      if (item.providerSlug !== "embed") {
+      if (
+        item.providerSlug !== "embed" &&
+        item.providerSlug !== "youtube" &&
+        !isTrailerUrl(item.url)
+      ) {
         results.push(item);
       }
     }
@@ -902,7 +1005,11 @@ export async function grabSourcesFromInput(
     // Known provider (StreamWish, FileMoon, DoodStream, VidHide, YouTube, HLS, MP4)
     // or explicit embed path (/e/, /embed/, /player) -> add directly without scraping
     const isDirectEmbedPath = /\/(?:e|embed|player)\//i.test(token);
-    if (detected.key !== "embed" || isDirectEmbedPath) {
+    const isProviderWatchPage =
+      detected.key === "123movies" &&
+      /\/(?:movies?|watch|series|tv|film|show)\//i.test(token);
+    const shouldInspectAsPage = detected.key === "embed" || isProviderWatchPage;
+    if (!shouldInspectAsPage || isDirectEmbedPath) {
       collected.push(toGrabbedItem(detected));
       continue;
     }
@@ -1104,6 +1211,14 @@ const DEFAULT_REGISTRY_PROVIDERS = [
     is_active: true,
     notes: "Hindi-audio embed source.",
   },
+  {
+    name: "IndStream",
+    slug: "indstream",
+    type: "embed" as const,
+    base_url: "https://quske451vub.com",
+    is_active: true,
+    notes: "Allmovieland / Hdmovie2 generated Super Player source.",
+  },
 ];
 
 export async function ensureDefaultProvidersInRegistry() {
@@ -1190,7 +1305,7 @@ async function search123MoviesSources(
 ): Promise<GrabbedSourceItem[]> {
   const { clean } = extractTitleYear(title);
   const q = encodeURIComponent(clean || title);
-  const bases = ["https://123movies9.bar", "https://123moviesfree.net"];
+  const bases = ["https://0123movies9.lol", "https://123movies9.bar", "https://123moviesfree.net"];
   const out: GrabbedSourceItem[] = [];
   for (const base of bases) {
     try {
@@ -1204,7 +1319,7 @@ async function search123MoviesSources(
       for (const m of html.matchAll(/href=["']([^"']+)["']/gi)) {
         const url = resolveUrl(m[1], base);
         if (!url) continue;
-        if (!/\/(?:movie|tv|watch|film|series)\//i.test(url)) continue;
+        if (!/\/(?:movie|tv|watch|film|series|movies)\//i.test(url)) continue;
         const lower = url.toLowerCase();
         const hits = tokens.filter((t) => lower.includes(t)).length;
         if (tokens.length > 0 && hits < Math.min(2, tokens.length)) continue;
@@ -1212,7 +1327,7 @@ async function search123MoviesSources(
         const item = detected
           ? toGrabbedItem(detected)
           : ({
-              label: `123Movies �?� ${mediaKind === "tv" ? "Series" : "Movie"}`,
+              label: `123Movies • ${mediaKind === "tv" ? "Series" : "Movie"}`,
               url,
               type: "embed" as const,
               quality: "HD",
@@ -1222,7 +1337,7 @@ async function search123MoviesSources(
               providerName: "123Movies",
               baseUrl: base,
             } as GrabbedSourceItem);
-        out.push({ ...item, label: `${item.label} �?� 18+` });
+        out.push({ ...item, label: item.label.includes("18+") ? item.label : `${item.label} • 18+` });
       }
       if (out.length > 0) break;
     } catch {
@@ -1739,17 +1854,23 @@ export async function autoDiscoverSourcesForMovie(
   return dedupeSourceItems(discovered);
 }
 
-export async function grabAndSaveHindiSourcesFromPage(
+export async function grabAndSaveSourcesFromPage(
   movieId: string,
   pageUrl: string,
+  options?: { language?: string | null; labelTag?: string | null },
 ): Promise<{ count: number; newCount: number; labels: string[] }> {
   const rawInput = pageUrl.trim();
   if (!rawInput) return { count: 0, newCount: 0, labels: [] };
 
+  const forcedLanguage = canonicalLanguage(options?.language) || null;
+  const labelTag = options?.labelTag?.trim() || forcedLanguage || null;
+
   const db = createAdminClient();
   const { data: movieRow } = await db
     .from("movies")
-    .select("title")
+    .select(
+      "id, title, original_title, slug, type, tmdb_id, imdb_id, metadata, category_id",
+    )
     .eq("id", movieId)
     .maybeSingle();
   const movieTitle = String(movieRow?.title || "");
@@ -1757,6 +1878,7 @@ export async function grabAndSaveHindiSourcesFromPage(
   const fromInput = await grabSourcesFromInput(rawInput);
   const pageUrlNorm = rawInput.replace(/\/+$/, "").toLowerCase();
   const candidates = fromInput.filter((item) => {
+    if (item.type === "youtube" || isTrailerUrl(item.url)) return false;
     const u = item.url.replace(/\/+$/, "").toLowerCase();
     if (u === pageUrlNorm && /\/(?:watch|movie|series|tv|film|show)\b/i.test(u)) {
       return false;
@@ -1769,15 +1891,47 @@ export async function grabAndSaveHindiSourcesFromPage(
       (await verifySourcePlayable(item, movieTitle)) ? item : null,
     ),
   );
-  const grabbed = dedupeSourceItems(
+  const tagItem = (item: GrabbedSourceItem): GrabbedSourceItem => {
+    const escapedTag = labelTag?.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") || "";
+    const label =
+      labelTag && !new RegExp(`\\b${escapedTag}\\b`, "i").test(item.label)
+        ? `${item.label} • ${labelTag}`
+        : item.label;
+    return {
+      ...item,
+      language: forcedLanguage || item.language || null,
+      label,
+    };
+  };
+
+  let grabbed = dedupeSourceItems(
     verified
       .filter((item): item is GrabbedSourceItem => Boolean(item))
-      .map((item) => ({
-        ...item,
-        language: "Hindi",
-        label: /\bhindi\b/i.test(item.label) ? item.label : `${item.label} • Hindi`,
-      })),
+      .map(tagItem),
   );
+
+  if (grabbed.length === 0) {
+    const mediaKind = movieMediaKind(movieRow);
+    const pageTitle = titleFromPageUrl(rawInput);
+    const movieTokens = normalizeTitleTokens(movieTitle).join(" ");
+    const pageTokens = normalizeTitleTokens(pageTitle || "").join(" ");
+    const fallbackMovie =
+      pageTitle && pageTokens && pageTokens !== movieTokens
+        ? { ...movieRow, title: pageTitle, tmdb_id: null }
+        : movieRow;
+    const fallbackTitle = pageTitle && pageTokens && pageTokens !== movieTokens
+      ? pageTitle
+      : movieTitle;
+    const tmdbAbs = await resolveMovieTmdbId(fallbackMovie, mediaKind);
+    const fallbackItems = await buildTopGatewaySources(
+      tmdbAbs,
+      mediaKind,
+      fallbackTitle,
+    );
+    grabbed = dedupeSourceItems(
+      addLanguageVariants(fallbackItems, forcedLanguage).map(tagItem),
+    );
+  }
 
   if (grabbed.length === 0) {
     return { count: 0, newCount: 0, labels: [] };
@@ -1787,11 +1941,53 @@ export async function grabAndSaveHindiSourcesFromPage(
 
   const [{ data: registryRows }, { data: existingRows }] = await Promise.all([
     db.from("sources").select("id, slug"),
-    db.from("movie_sources").select("url").eq("movie_id", movieId),
+    db
+      .from("movie_sources")
+      .select("id, url, label, type, language, source_id")
+      .eq("movie_id", movieId),
   ]);
 
+  const existing = existingRows || [];
+  const isTaggedRow = (row: {
+    label?: string | null;
+    language?: string | null;
+  }): boolean => {
+    if (labelTag && new RegExp(`\\b${labelTag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(String(row.label || ""))) {
+      return true;
+    }
+    return Boolean(
+      forcedLanguage && canonicalLanguage(row.language) === forcedLanguage,
+    );
+  };
+  const indstreamIds = new Set<string>(
+    (registryRows || [])
+      .filter((row) => row.slug === "indstream")
+      .map((row) => row.id as string),
+  );
+  const staleIds = existing
+    .filter((row) => {
+      if (!isTaggedRow(row)) return false;
+      const url = String(row.url || "");
+      const label = String(row.label || "");
+      return (
+        row.type === "youtube" ||
+        isTrailerUrl(url) ||
+        /trailer|teaser|preview|promo/i.test(label) ||
+        indstreamIds.has(String(row.source_id || "")) ||
+        /quske451vub\.com\/play\//i.test(url)
+      );
+    })
+    .map((row) => row.id as string);
+
+  if (staleIds.length > 0) {
+    await db.from("movie_sources").delete().in("id", staleIds);
+  }
+
+  const staleIdSet = new Set(staleIds);
   const existingUrls = new Set(
-    (existingRows || []).map((row) => row.url as string),
+    existing
+      .filter((row) => !staleIdSet.has(row.id as string))
+      .map((row) => row.url as string),
   );
   const slugToId = new Map<string, string>(
     (registryRows || []).map((row) => [row.slug as string, row.id as string]),
@@ -1804,7 +2000,7 @@ export async function grabAndSaveHindiSourcesFromPage(
     url: item.url,
     type: item.type,
     quality: item.quality,
-    language: "Hindi",
+    language: forcedLanguage || canonicalLanguage(item.language) || item.language || null,
     priority: item.priority,
     is_active: true,
   }));
@@ -1824,6 +2020,16 @@ export async function grabAndSaveHindiSourcesFromPage(
     newCount: newRows.length,
     labels: (newRows.length > 0 ? newRows : rowsToUpsert).map((r) => r.label),
   };
+}
+
+export async function grabAndSaveHindiSourcesFromPage(
+  movieId: string,
+  pageUrl: string,
+): Promise<{ count: number; newCount: number; labels: string[] }> {
+  return grabAndSaveSourcesFromPage(movieId, pageUrl, {
+    language: "Hindi",
+    labelTag: "Hindi",
+  });
 }
 
 export async function grabAndSaveMovieSources(

@@ -379,8 +379,8 @@ const GATEWAY_PROVIDERS: {
     slug: "123movies",
     quality: "HD",
     priority: 18,
-    baseUrl: "https://123movies9.bar",
-    hostPattern: /(?:^|\.)123movies[0-9a-z-]*\.[a-z0-9.]+$/i,
+    baseUrl: "https://0123movies9.lol",
+    hostPattern: /(?:^|\.)(?:0?123movies[0-9a-z-]*)\.[a-z0-9.]+$/i,
   },
   {
     key: "bpxstrp2p",
@@ -607,6 +607,11 @@ export function upgradeLegacyGatewayUrl(rawUrl: string): string {
       parsed.hostname = "moviesapi.to";
       return parsed.toString();
     }
+    // Normalize known 123movies mirrors to current domain
+    if (host === "123movies9.bar" || host === "123moviesfree.net" || host === "www.123movies9.bar" || host === "www.123moviesfree.net") {
+      parsed.hostname = "0123movies9.lol";
+      return parsed.toString();
+    }
 
     return parsed.toString();
   } catch {
@@ -617,7 +622,7 @@ export function upgradeLegacyGatewayUrl(rawUrl: string): string {
 export function isSandboxIncompatibleHost(url: string): boolean {
   try {
     const host = new URL(url).hostname.replace(/^www\./i, "").toLowerCase();
-    return /(?:^|\.)(?:2embed|autoembed|player\.autoembed|vidlink|vidfast|vidsrc|vidsrcto|multiembed|streamingnow|superembed|moviesapi|nontongo|embed\.su|videasy|filemoon|streamwish|vidhide|doodstream|dood|mixdrop|streamtape|voe|vidguard|lulustream|mp4upload|vidrock|123movies|bpx\.strp2p|abyssplayer|bpx\.rpmvid|geffe|plextream)\b/i.test(
+    return /(?:^|\.)(?:2embed|autoembed|player\.autoembed|vidlink|vidfast|vidsrc|vidsrcto|multiembed|streamingnow|superembed|moviesapi|nontongo|embed\.su|videasy|filemoon|streamwish|vidhide|doodstream|dood|mixdrop|streamtape|voe|vidguard|lulustream|mp4upload|vidrock|123movies|0?123movies|bpx\.strp2p|abyssplayer|bpx\.rpmvid|geffe|plextream)\b/i.test(
       host,
     );
   } catch {

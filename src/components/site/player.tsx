@@ -658,37 +658,26 @@ export function Player({
   }, [watchedItem]);
 
   useEffect(() => {
-    let promoting = false;
+    let converting = false;
     const onChange = () => {
       const element = browserFullscreenElement();
       const stage = stageRef.current;
       if (!stage) return;
 
       if (element && element !== stage && stage.contains(element)) {
-        if (promoting) return;
-        promoting = true;
+        if (converting) return;
+        converting = true;
         setWebFullscreen(true);
-        void (async () => {
-          try {
-            await exitBrowserFullscreen();
-          } catch {
-            // ignore
-          }
-          try {
-            await requestBrowserFullscreen(stage);
-            setNativeFullscreen(true);
-            setWebFullscreen(false);
-          } catch {
-            setNativeFullscreen(false);
-          } finally {
-            promoting = false;
-          }
-        })();
+        setNativeFullscreen(false);
+        void Promise.resolve(exitBrowserFullscreen()).finally(() => {
+          converting = false;
+        });
         return;
       }
 
-      setNativeFullscreen(element === stage);
-      if (element === stage) setWebFullscreen(false);
+      const stageActive = element === stage;
+      setNativeFullscreen(stageActive);
+      if (stageActive) setWebFullscreen(false);
     };
     document.addEventListener("fullscreenchange", onChange);
     document.addEventListener("webkitfullscreenchange", onChange);
@@ -720,20 +709,23 @@ export function Player({
 
   const exitFullscreenMode = useCallback(async () => {
     setWebFullscreen(false);
-    if (nativeFullscreen) {
+    const active = browserFullscreenElement();
+    const stage = stageRef.current;
+    if (active && (!stage || active === stage || stage.contains(active))) {
       try {
         await exitBrowserFullscreen();
       } catch {
         // ignore
       }
-      setNativeFullscreen(false);
     }
-  }, [nativeFullscreen]);
+    setNativeFullscreen(false);
+  }, []);
 
   const toggleFullscreen = useCallback(async () => {
     const stage = stageRef.current;
     if (!stage) return;
-    if (nativeFullscreen || webFullscreen) {
+    const browserActive = browserFullscreenElement();
+    if (nativeFullscreen || webFullscreen || browserActive) {
       await exitFullscreenMode();
       return;
     }

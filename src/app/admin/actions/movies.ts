@@ -465,7 +465,7 @@ export async function grabHindiMovieSourcesAction(formData: FormData) {
     fail(back, "Enter a valid page URL.");
   }
 
-  let result: { count: number; newCount: number; labels: string[] };
+  let result: { count: number; newCount: number; labels: string[]; existingCount?: number };
   try {
     result = await grabAndSaveHindiSourcesFromPage(movieId, sourceUrl);
   } catch (error) {
@@ -476,6 +476,9 @@ export async function grabHindiMovieSourcesAction(formData: FormData) {
   }
 
   if (result.count === 0) {
+    if ((result.existingCount || 0) > 0) {
+      fail(back, "Source already exists for this movie (already in main/grabbed sources).");
+    }
     fail(
       back,
       "No playable video sources found on that page. Make sure the page has an embed/stream source.",

@@ -1838,7 +1838,7 @@ export async function grabAndSaveSourcesFromPage(
   movieId: string,
   pageUrl: string,
   options?: { language?: string | null; labelTag?: string | null },
-): Promise<{ count: number; newCount: number; labels: string[] }> {
+): Promise<{ count: number; newCount: number; labels: string[]; existingCount?: number }> {
   const rawInput = pageUrl.trim();
   if (!rawInput) return { count: 0, newCount: 0, labels: [] };
 
@@ -1889,10 +1889,6 @@ export async function grabAndSaveSourcesFromPage(
       .filter((item): item is GrabbedSourceItem => Boolean(item))
       .map(tagItem),
   );
-
-  if (grabbed.length === 0) {
-    return { count: 0, newCount: 0, labels: [] };
-  }
 
   await ensureDefaultProvidersInRegistry();
 
@@ -1946,11 +1942,24 @@ export async function grabAndSaveSourcesFromPage(
       .filter((row) => !staleIdSet.has(row.id as string))
       .map((row) => row.url as string),
   );
+
+  const freshGrabbed = grabbed.filter((item) => !existingUrls.has(item.url));
+  const existingGrabbed = grabbed.filter((item) => existingUrls.has(item.url));
+
+  if (freshGrabbed.length === 0) {
+    return {
+      count: 0,
+      newCount: 0,
+      labels: [],
+      existingCount: existingGrabbed.length,
+    };
+  }
+
   const slugToId = new Map<string, string>(
     (registryRows || []).map((row) => [row.slug as string, row.id as string]),
   );
 
-  const rowsToUpsert = grabbed.map((item) => ({
+  const rowsToUpsert = freshGrabbed.map((item) => ({
     movie_id: movieId,
     source_id: slugToId.get(item.providerSlug) || null,
     label: item.label,
@@ -1962,8 +1971,6 @@ export async function grabAndSaveSourcesFromPage(
     is_active: true,
   }));
 
-  const newRows = rowsToUpsert.filter((row) => !existingUrls.has(row.url));
-
   const { error } = await db
     .from("movie_sources")
     .upsert(rowsToUpsert, { onConflict: "movie_id,url" });
@@ -1974,15 +1981,16 @@ export async function grabAndSaveSourcesFromPage(
 
   return {
     count: rowsToUpsert.length,
-    newCount: newRows.length,
-    labels: (newRows.length > 0 ? newRows : rowsToUpsert).map((r) => r.label),
+    newCount: rowsToUpsert.length,
+    labels: rowsToUpsert.map((r) => r.label),
+    existingCount: existingGrabbed.length,
   };
 }
 
 export async function grabAndSaveHindiSourcesFromPage(
   movieId: string,
   pageUrl: string,
-): Promise<{ count: number; newCount: number; labels: string[] }> {
+): Promise<{ count: number; newCount: number; labels: string[]; existingCount?: number }> {
   return grabAndSaveSourcesFromPage(movieId, pageUrl, {
     language: "Hindi",
     labelTag: "Hindi",

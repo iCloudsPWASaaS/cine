@@ -1855,11 +1855,12 @@ export async function grabAndSaveSourcesFromPage(
     .maybeSingle();
   const movieTitle = String(movieRow?.title || "");
 
+  const normUrl = (value: string) => value.trim().replace(/\/+$/, "").toLowerCase();
   const fromInput = await grabSourcesFromInput(rawInput);
-  const pageUrlNorm = rawInput.replace(/\/+$/, "").toLowerCase();
+  const pageUrlNorm = normUrl(rawInput);
   const candidates = fromInput.filter((item) => {
     if (item.type === "youtube" || isTrailerUrl(item.url)) return false;
-    const u = item.url.replace(/\/+$/, "").toLowerCase();
+    const u = normUrl(item.url);
     if (u === pageUrlNorm && /\/(?:watch|movie|series|tv|film|show)\b/i.test(u)) {
       return false;
     }
@@ -1884,10 +1885,11 @@ export async function grabAndSaveSourcesFromPage(
     };
   };
 
+  const verifiedItems = verified.filter(
+    (item): item is GrabbedSourceItem => Boolean(item),
+  );
   const grabbed = dedupeSourceItems(
-    verified
-      .filter((item): item is GrabbedSourceItem => Boolean(item))
-      .map(tagItem),
+    (verifiedItems.length > 0 ? verifiedItems : candidates).map(tagItem),
   );
 
   await ensureDefaultProvidersInRegistry();

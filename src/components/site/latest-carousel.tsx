@@ -30,6 +30,14 @@ export function LatestCarousel({ movies }: { movies: Movie[] }) {
   const activeMovie = slides[activeIndex] ?? slides[0];
   const activeBg = activeMovie?.backdrop_url || activeMovie?.poster_url || "";
 
+  const overview = (activeMovie?.overview || "").replace(/\s+/g, " ").trim();
+  let briefPlot = overview;
+  if (overview.length > 150) {
+    const cut = overview.slice(0, 150);
+    const lastSpace = cut.lastIndexOf(" ");
+    briefPlot = `${cut.slice(0, lastSpace > 100 ? lastSpace : cut.length).replace(/[,;:\s]+$/, "")}…`;
+  }
+
   const loop = slides.length > 4;
   const goTo = (index: number) => {
     const swiper = swiperRef.current;
@@ -41,10 +49,13 @@ export function LatestCarousel({ movies }: { movies: Movie[] }) {
 
   return (
     <section className="relative overflow-hidden pb-2 pt-16 sm:pb-4 sm:pt-24">
-      <div className="absolute inset-x-0 top-[60px] z-10 px-4 text-center sm:top-[72px]">
-        <h1 className="display text-lg font-bold uppercase tracking-[0.08em] text-white/95 drop-shadow sm:text-2xl">
-          Watch Movies &amp; TV Series on Cinewood
+      <div className="relative z-10 px-4 pt-2 text-center">
+        <h1 className="display text-2xl font-bold uppercase tracking-[0.06em] text-white drop-shadow sm:text-4xl">
+          {activeMovie?.title || "Watch Movies & TV Series on Cinewood"}
         </h1>
+        <h5 className="mx-auto mt-1 max-w-2xl text-xs font-normal leading-relaxed text-site-muted sm:text-sm">
+          {briefPlot || "Discover trending films and series on Cinewood."}
+        </h5>
       </div>
       <div className="pointer-events-none absolute inset-0">
         {activeBg ? (

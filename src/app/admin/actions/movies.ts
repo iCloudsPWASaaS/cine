@@ -455,14 +455,14 @@ export async function grabHindiMovieSourcesAction(formData: FormData) {
       fail(back, "Enter a valid http(s) page URL.");
     }
     const host = parsed.hostname.toLowerCase();
-    const allowedHosts = ["banglaplex", "moviesmela"];
+    const allowedHosts = ["banglaplex", "moviesmela", "watchonline-movies"];
     if (!allowedHosts.some((allowed) => host.split(".").includes(allowed))) {
-      fail(back, "Hindi page link must be from banglaplex or moviesmela.");
+      fail(back, "Hindi page link must be from banglaplex, moviesmela, or watchonline-movies.");
     }
   } catch (error) {
     if (
       error instanceof Error &&
-      /banglaplex|moviesmela|http\(s\)|valid page URL/i.test(error.message)
+      /banglaplex|moviesmela|watchonline-movies|http\(s\)|valid page URL/i.test(error.message)
     ) {
       fail(back, error.message);
     }

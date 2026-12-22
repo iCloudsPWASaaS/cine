@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { SeoLink as Link } from "@/components/seo-link";
-import { preload } from "react-dom";
 import {
   ArrowRight,
   CalendarDays,
@@ -71,11 +70,6 @@ export default async function HomePage() {
           ? featured
           : latest;
   const fallback = latest.length > 0 ? latest : featured;
-
-  const heroImage = heroMovies[0]?.backdrop_url || heroMovies[0]?.poster_url;
-  if (heroImage) {
-    preload(heroImage, { as: "image", fetchPriority: "high" });
-  }
 
   if (featured.length === 0 && latest.length === 0) {
     return (

@@ -14,7 +14,6 @@ import {
 import { Swiper, SwiperSlide } from "swiper/react";
 import "swiper/css";
 import "swiper/css/effect-coverflow";
-import "swiper/css/effect-fade";
 import "swiper/css/pagination";
 import { MediaImage } from "@/components/site/media-image";
 import type { Movie } from "@/lib/types";
@@ -66,6 +65,7 @@ export function LatestCarousel({ movies }: { movies: Movie[] }) {
             title={activeMovie ? `${activeMovie.title} backdrop` : "Cinewood featured backdrop"}
             fill
             sizes="100vw"
+            quality={70}
             priority
             fetchPriority="high"
             decoding="async"
@@ -129,8 +129,7 @@ export function LatestCarousel({ movies }: { movies: Movie[] }) {
                       src={movie.poster_url || movie.backdrop_url}
                       alt={movie.title}
                       title={movie.title}
-                      priority={index === 0}
-                      loading={index < 3 ? "eager" : "lazy"}
+                      loading="lazy"
                       width={500}
                       height={750}
                       sizes="(max-width: 821px) 50vw, 320px"

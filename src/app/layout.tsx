@@ -46,8 +46,6 @@ export default function RootLayout({
       className={`${bebasNeue.variable} ${manrope.variable}`}
     >
       <head>
-        <link rel="preconnect" href="https://image.tmdb.org" />
-        <link rel="preconnect" href="https://s3.cinewood.co.uk" />
         <link
           rel="dns-prefetch"
           href="https://pagead2.googlesyndication.com"

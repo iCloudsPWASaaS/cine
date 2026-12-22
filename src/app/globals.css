@@ -428,11 +428,20 @@ body.player-web-fullscreen-open {
 }
 
 .hero-coverflow-swiper .swiper-slide {
+  width: calc((100% - 10px) / 2);
+  margin-right: 10px;
   height: auto;
   background-position: center;
   background-size: cover;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+}
+
+@media (min-width: 821px) {
+  .hero-coverflow-swiper .swiper-slide {
+    width: calc((100% - 130px) / 3);
+    margin-right: 65px;
+  }
 }
 
 .hero-coverflow-swiper .swiper-slide img {

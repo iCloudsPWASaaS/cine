@@ -1,4 +1,6 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { SeoLink as Link } from "@/components/seo-link";
+import { preload } from "react-dom";
 import {
   ArrowRight,
   CalendarDays,
@@ -27,6 +29,15 @@ import {
 } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: "Cinewood — Watch Movies & TV Series Online in HD",
+  },
+  description:
+    "Watch movies and TV series online on Cinewood. Discover trending titles, browse curated collections and genres, and stream in HD.",
+  alternates: { canonical: "/" },
+};
 
 export default async function HomePage() {
   const [
@@ -60,6 +71,11 @@ export default async function HomePage() {
           ? featured
           : latest;
   const fallback = latest.length > 0 ? latest : featured;
+
+  const heroImage = heroMovies[0]?.backdrop_url || heroMovies[0]?.poster_url;
+  if (heroImage) {
+    preload(heroImage, { as: "image", fetchPriority: "high" });
+  }
 
   if (featured.length === 0 && latest.length === 0) {
     return (

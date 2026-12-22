@@ -1,6 +1,6 @@
 "use client";
-/* eslint-disable @next/next/no-img-element */
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { Swiper as SwiperInstance } from "swiper";
@@ -12,6 +12,10 @@ import {
   Pagination,
 } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
+import "swiper/css";
+import "swiper/css/effect-coverflow";
+import "swiper/css/effect-fade";
+import "swiper/css/pagination";
 import { MediaImage } from "@/components/site/media-image";
 import type { Movie } from "@/lib/types";
 
@@ -37,14 +41,24 @@ export function LatestCarousel({ movies }: { movies: Movie[] }) {
 
   return (
     <section className="relative overflow-hidden pb-2 pt-16 sm:pb-4 sm:pt-24">
+      <div className="absolute inset-x-0 top-[60px] z-10 px-4 text-center sm:top-[72px]">
+        <h1 className="display text-lg font-bold uppercase tracking-[0.08em] text-white/95 drop-shadow sm:text-2xl">
+          Watch Movies &amp; TV Series on Cinewood
+        </h1>
+      </div>
       <div className="pointer-events-none absolute inset-0">
         {activeBg ? (
-          <img
+          <Image
             key={activeBg}
             src={activeBg}
-            alt=""
-            aria-hidden="true"
-            className="h-full w-full object-cover object-center saturate-100 animate-[heroBgFade_1.2s_ease-out_forwards] will-change-[transform,opacity]"
+            alt={activeMovie ? `${activeMovie.title} backdrop` : "Cinewood featured backdrop"}
+            title={activeMovie ? `${activeMovie.title} backdrop` : "Cinewood featured backdrop"}
+            fill
+            sizes="100vw"
+            priority
+            fetchPriority="high"
+            decoding="async"
+            className="object-cover object-center saturate-100 animate-[heroBgFade_1.2s_ease-out_forwards] will-change-[transform,opacity]"
           />
         ) : null}
         <div className="absolute inset-0 bg-background/35" />
@@ -103,8 +117,12 @@ export function LatestCarousel({ movies }: { movies: Movie[] }) {
                     <MediaImage
                       src={movie.poster_url || movie.backdrop_url}
                       alt={movie.title}
+                      title={movie.title}
                       priority={index === 0}
                       loading={index < 3 ? "eager" : "lazy"}
+                      width={500}
+                      height={750}
+                      sizes="(max-width: 821px) 50vw, 320px"
                       className="h-full w-full object-cover"
                     />
                   </div>

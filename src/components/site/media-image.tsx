@@ -1,4 +1,4 @@
-/* eslint-disable @next/next/no-img-element */
+import Image from "next/image";
 import { getInitials } from "@/lib/utils";
 
 interface MediaImageProps {
@@ -8,6 +8,9 @@ interface MediaImageProps {
   title?: string;
   priority?: boolean;
   loading?: "eager" | "lazy";
+  width?: number;
+  height?: number;
+  sizes?: string;
 }
 
 export function MediaImage({
@@ -17,6 +20,9 @@ export function MediaImage({
   title,
   priority,
   loading,
+  width = 500,
+  height = 750,
+  sizes = "(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, (max-width: 1280px) 17vw, 180px",
 }: MediaImageProps) {
   if (!src) {
     return (
@@ -31,13 +37,18 @@ export function MediaImage({
   }
 
   return (
-    <img
+    <Image
       src={src}
       alt={alt}
-        loading={priority ? "eager" : loading || "lazy"}
-        fetchPriority={priority ? "high" : undefined}
-        decoding="async"
-        className={className}
+      title={title || alt}
+      width={width}
+      height={height}
+      sizes={sizes}
+      loading={priority ? "eager" : loading || "lazy"}
+      fetchPriority={priority ? "high" : undefined}
+      priority={priority}
+      decoding="async"
+      className={className}
     />
   );
 }

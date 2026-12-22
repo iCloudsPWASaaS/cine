@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { Hash } from "lucide-react";
 import type { Genre } from "@/lib/types";
 

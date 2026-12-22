@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { ArrowUpRight, CalendarDays } from "lucide-react";
 import { getMovieYearsWithCounts } from "@/lib/queries";
 

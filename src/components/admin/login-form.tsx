@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { useActionState } from "react";
 import { Lock, Mail, ShieldCheck } from "lucide-react";
 import { loginAction, type LoginState } from "@/app/admin/actions/auth";

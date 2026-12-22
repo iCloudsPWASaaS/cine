@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Layers3 } from "lucide-react";
 import { MediaImage } from "@/components/site/media-image";
@@ -43,6 +43,9 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
           src={collection.backdropUrl || collection.posterUrl}
           alt={collection.name}
           title={collection.name}
+          width={1280}
+          height={720}
+          sizes="100vw"
           className="absolute inset-0 h-full w-full object-cover opacity-45"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d0d1c] via-[#0d0d1c]/70 to-transparent" />

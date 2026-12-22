@@ -1,22 +1,32 @@
 import type { Metadata, Viewport } from "next";
-import "swiper/css";
-import "swiper/css/effect-coverflow";
-import "swiper/css/effect-fade";
-import "swiper/css/pagination";
+import { Bebas_Neue, Manrope } from "next/font/google";
 import "./globals.css";
+
+const bebasNeue = Bebas_Neue({
+  weight: "400",
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-bebas",
+});
+
+const manrope = Manrope({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-manrope",
+});
 
 export const metadata: Metadata = {
   title: {
-    default: "Cinewood — Cinema, curated.",
+    default: "Cinewood — Watch Movies & TV Series Online in HD",
     template: "%s · Cinewood",
   },
   description:
-    "A beautifully organised home for films and series. Discover trending titles, browse by genre and watch in a world-class player.",
+    "Watch movies and TV series online on Cinewood. Discover trending titles, browse curated collections and genres, and stream in HD.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   openGraph: {
-    title: "Cinewood — Cinema, curated.",
+    title: "Cinewood — Watch Movies & TV Series Online in HD",
     description:
-      "Discover trending films and series, browse curated collections and watch in a world-class player.",
+      "Watch movies and TV series online on Cinewood. Discover trending titles, browse curated collections and genres, and stream in HD.",
     type: "website",
   },
 };
@@ -31,8 +41,17 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={`${bebasNeue.variable} ${manrope.variable}`}
+    >
       <head>
+        <link rel="preconnect" href="https://image.tmdb.org" />
+        <link rel="preconnect" href="https://s3.cinewood.co.uk" />
+        <link
+          rel="dns-prefetch"
+          href="https://pagead2.googlesyndication.com"
+        />
         <script
           async
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2266018592212333"

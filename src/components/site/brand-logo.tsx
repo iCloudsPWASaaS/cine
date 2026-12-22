@@ -24,6 +24,7 @@ export function BrandLogo({
       <Image
         src="/logo-black.png"
         alt={label}
+        title={label}
         width={512}
         height={196}
         priority={priority}

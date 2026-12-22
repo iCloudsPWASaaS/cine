@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { ArrowRight, type LucideIcon } from "lucide-react";
 import { MovieCard } from "@/components/site/movie-card";
 import type { Movie } from "@/lib/types";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
@@ -119,6 +119,11 @@ export default async function WatchPage({ params }: WatchPageProps) {
         <MediaImage
           src={movie.backdrop_url || movie.poster_url}
           alt={movie.title}
+          title={`${movie.title} backdrop`}
+          priority
+          width={1280}
+          height={720}
+          sizes="100vw"
           className="h-full w-full object-cover object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-site-bg via-site-bg/60 to-site-bg/20" />
@@ -243,7 +248,11 @@ export default async function WatchPage({ params }: WatchPageProps) {
               <Link href="#player" className="flix-btn !px-6 !py-3">
                 <Play size={16} fill="currentColor" /> Watch Now
               </Link>
-              <a href="#about" className="flix-btn flix-btn-secondary !px-6 !py-3">
+              <a
+                href="#about"
+                title={`More info about ${movie.title}`}
+                className="flix-btn flix-btn-secondary !px-6 !py-3"
+              >
                 <Film size={15} /> More Info
               </a>
               <WatchlistButton
@@ -358,6 +367,9 @@ export default async function WatchPage({ params }: WatchPageProps) {
                       }
                       alt={person.name}
                       title={person.name}
+                      width={185}
+                      height={278}
+                      sizes="105px"
                       className="aspect-[2/3] w-full rounded-xl object-cover"
                     />
                     <p className="mt-2 truncate text-xs font-bold text-white/80">

@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
 @theme {
@@ -17,9 +16,9 @@
   --color-site-card: #252352;
   --color-site-muted: #a0a0c0;
   --color-site-dim: #7070a0;
-  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-    sans-serif;
-  --font-display: "Bebas Neue", "Arial Narrow", Impact, sans-serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-display: var(--font-bebas), "Arial Narrow", Impact, sans-serif;
 }
 
 * {

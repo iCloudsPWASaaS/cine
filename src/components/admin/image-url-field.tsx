@@ -87,6 +87,7 @@ export function ImageUrlField({
           <img
             src={value}
             alt="Preview"
+            title="Preview"
             className="h-16 w-12 rounded-lg object-cover"
           />
           <span className="truncate text-[11px] text-white/35">{value}</span>

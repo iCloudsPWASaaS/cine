@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { ArrowLeft, PenLine, Sparkles } from "lucide-react";
 import { Flash } from "@/components/admin/flash";
 import { ImportForm } from "@/components/admin/import-form";

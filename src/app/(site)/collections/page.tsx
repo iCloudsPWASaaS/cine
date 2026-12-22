@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { ArrowUpRight } from "lucide-react";
 import { MediaImage } from "@/components/site/media-image";
 import { getFeaturedCollections } from "@/lib/featured-collections";
@@ -37,6 +37,9 @@ export default async function CollectionsPage() {
               src={collection.backdropUrl || collection.posterUrl}
               alt={collection.name}
               title={collection.name}
+              width={1280}
+              height={800}
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-transparent" />
@@ -68,6 +71,7 @@ export default async function CollectionsPage() {
         </div>
         <a
           href={TELEGRAM_URL}
+          title="Join Cinewood on Telegram"
           target="_blank"
           rel="noopener noreferrer"
           className="flix-btn shrink-0"

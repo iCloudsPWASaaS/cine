@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { useEffect, useState } from "react";
 import { Clock3, Play, Trash2, X } from "lucide-react";
 import { MediaImage } from "@/components/site/media-image";

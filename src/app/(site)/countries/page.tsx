@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { ArrowUpRight, Globe2 } from "lucide-react";
 import { getMovieCountriesWithCounts } from "@/lib/queries";
 

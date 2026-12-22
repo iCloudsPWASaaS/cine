@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { notFound } from "next/navigation";
 import { RotateCcw, Search, X } from "lucide-react";
 import { MovieCard } from "@/components/site/movie-card";

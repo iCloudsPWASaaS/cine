@@ -868,6 +868,7 @@ export function Player({
               </p>
               <a
                 href={active.url}
+                title={`Open ${formatSourceLabel(externalUrl(active.url))} for ${title}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={track}

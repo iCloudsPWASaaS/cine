@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
@@ -96,6 +96,7 @@ export default async function EditMoviePage({
           {movie.metadata?.tmdb_url ? (
             <a
               href={movie.metadata.tmdb_url}
+              title="View on TMDB"
               target="_blank"
               rel="noopener noreferrer"
               className="btn-ghost"

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { Play } from "lucide-react";
 import { MediaImage } from "@/components/site/media-image";
 import { WatchlistButton } from "@/components/site/watchlist-button";

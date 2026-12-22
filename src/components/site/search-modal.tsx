@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Film, Search, Tv, X } from "lucide-react";
@@ -145,6 +145,9 @@ export function SearchModal({ open, onClose, catalog }: SearchModalProps) {
                     src={item.poster_url}
                     alt={item.title}
                     title={item.title}
+                    width={92}
+                    height={138}
+                    sizes="45px"
                     className="h-[68px] w-[45px] shrink-0 rounded-md object-cover"
                   />
                   <span className="min-w-0 flex-1">

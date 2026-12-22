@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SeoLink as Link } from "@/components/seo-link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {

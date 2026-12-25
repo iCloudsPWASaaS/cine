@@ -288,8 +288,7 @@ export function SourceManager({
                         <input type="hidden" name="movie_id" value={movieId} />
                         <SubmitButton
                           className="btn-danger !px-2.5 !py-1.5 text-xs"
-                          pendingText="…"
-                          confirm="Remove this source?"
+                          pendingText="�?�"
                         >
                           <Trash2 size={12} />
                         </SubmitButton>
@@ -563,13 +562,12 @@ export function SourceManager({
                 <form action={deleteMovieSourceAction}>
                   <input type="hidden" name="id" value={source.id} />
                   <input type="hidden" name="movie_id" value={movieId} />
-                  <SubmitButton
-                    className="btn-danger !px-3 !py-2 text-xs"
-                    pendingText="…"
-                    confirm="Remove this source?"
-                  >
-                    <Trash2 size={13} />
-                  </SubmitButton>
+                    <SubmitButton
+                      className="btn-danger !px-3 !py-2 text-xs"
+                      pendingText="�?�"
+                    >
+                      <Trash2 size={13} />
+                    </SubmitButton>
                 </form>
               </div>
             </div>
@@ -663,13 +661,13 @@ export function SourceManager({
                   <form action={deleteMovieSubtitleAction}>
                     <input type="hidden" name="movie_id" value={movieId} />
                     <input type="hidden" name="id" value={track.id} />
-                    <SubmitButton
-                      className="btn-danger !px-2 !py-1.5 text-[11px]"
-                      pendingText="…"
-                      confirm="Remove this subtitle track?"
-                    >
-                      <Trash2 size={12} />
-                    </SubmitButton>
+                      <SubmitButton
+                        className="btn-danger !px-2 !py-1.5 text-[11px]"
+                        pendingText="�?�"
+                      >
+                        <Trash2 size={12} />
+                        Remove
+                      </SubmitButton>
                   </form>
                 </div>
               ))

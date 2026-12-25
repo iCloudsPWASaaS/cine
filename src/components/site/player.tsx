@@ -562,6 +562,10 @@ export function Player({
       .sort((a, b) => a.season - b.season);
   }, [episodeGroups]);
   const isSeriesWithEpisodes = episodeGroups.length > 0;
+  const globalSources = useMemo(
+    () => (isSeriesWithEpisodes ? sources.filter((s) => !parseSourceEpisode(s.label)) : []),
+    [sources, isSeriesWithEpisodes],
+  );
   const [activeSeason, setActiveSeason] = useState<number | null>(
     () => episodeGroups[0]?.season ?? null,
   );
@@ -579,11 +583,12 @@ export function Player({
     : 0;
   const episodeSources = useMemo(() => {
     if (!isSeriesWithEpisodes) return sources;
-    if (!activeEpisode) return [];
-    return (
-      episodeGroups.find((group) => group.key === activeEpisode)?.sources || []
-    );
-  }, [activeEpisode, episodeGroups, sources, isSeriesWithEpisodes]);
+    if (!activeEpisode) return globalSources;
+    const grouped =
+      episodeGroups.find((group) => group.key === activeEpisode)?.sources || [];
+    const seen = new Set(grouped.map((s) => s.id));
+    return [...grouped, ...globalSources.filter((s) => !seen.has(s.id))];
+  }, [activeEpisode, episodeGroups, sources, isSeriesWithEpisodes, globalSources]);
   const rotatedSources = useMemo(
     () => sortSourcesByAudio(rotateSources(episodeSources, episodeOffset)),
     [episodeSources, episodeOffset],
@@ -763,18 +768,18 @@ export function Player({
   const selectEpisode = (group: PlayerEpisodeGroup) => {
     const index = episodeGroups.findIndex((item) => item.key === group.key);
     const offset = rotations[group.key] ?? Math.max(0, index);
-    const rotated = sortSourcesByAudio(rotateSources(group.sources, offset));
-    const hasHindi = rotated.some(
-      (source) => canonicalLanguage(source.language) === "Hindi",
-    );
+    const merged = (() => {
+      const seen = new Set(group.sources.map((s) => s.id));
+      return [...group.sources, ...globalSources.filter((s) => !seen.has(s.id))];
+    })();
+    const rotated = sortSourcesByAudio(rotateSources(merged, offset));
+    const hasHindi = rotated.some((source) => sourceIsHindi(source));
     const preferredLanguage =
       activeLanguage && rotated.some((source) => matchesAudioLanguage(source, activeLanguage))
         ? activeLanguage
         : hasHindi
           ? "Hindi"
-          : (canonicalLanguage(
-              (rotated.find((source) => source.type !== "external") || rotated[0])?.language,
-            ) || "All");
+          : "All";
     const pool = rotated.filter((source) => matchesAudioLanguage(source, preferredLanguage));
     const next =
       pool.find((source) => source.type !== "external") || pool[0] || rotated[0] || null;
@@ -958,7 +963,7 @@ export function Player({
       <div className="border-t border-white/[0.07] bg-[#0c0e15] px-4 py-4 sm:px-5">
         {seasonGroups.length > 0 || showAudioSelect ? (
           <div className="mb-3 flex flex-wrap items-end gap-2.5">
-            {seasonGroups.length > 0 ? (
+            {seasonGroups.length > 0 && activeLanguage !== "Hindi" ? (
               <label className="flex flex-col gap-1">
                 <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white">
                   <Tv size={12} className="text-violet-300" /> Season
@@ -983,7 +988,7 @@ export function Player({
               </label>
             ) : null}
 
-            {seasonEpisodes.length > 0 ? (
+            {seasonEpisodes.length > 0 && activeLanguage !== "Hindi" ? (
               <label className="flex flex-col gap-1">
                 <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white">
                   <Tv size={12} className="text-violet-300" /> Episode

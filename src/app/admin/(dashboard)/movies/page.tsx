@@ -170,6 +170,7 @@ export default async function AdminMoviesPage({
           <option value="category:chinese-movies">Chinese Movies</option>
           <option value="category:south-indian-movies">South Indian Movies</option>
           <option value="category:korean-movies">Korean Movies</option>
+          <option value="category:bangla-movies">Bangla Movies</option>
         </select>
         <button type="submit" className="btn-gold shrink-0">
           Search

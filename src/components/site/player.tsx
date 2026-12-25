@@ -515,7 +515,7 @@ function EmbedFrame({ source, subtitle, onLoaded }: EmbedFrameProps) {
       }
       allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer"
       allowFullScreen
-      referrerPolicy="origin"
+      referrerPolicy={source.type === "youtube" ? "strict-origin-when-cross-origin" : "no-referrer"}
       onLoad={onLoaded}
     />
   );

@@ -529,26 +529,6 @@ function inferLanguageFromProvider(item: Pick<GrabbedSourceItem, "providerSlug" 
   return null;
 }
 
-const REGIONAL_HINDI_CATEGORY_SLUGS = new Set([
-  "south-indian-movies",
-  "korean-movies",
-  "indonesian-movies",
-]);
-
-async function movieWantsHindiVariants(
-  db: ReturnType<typeof createAdminClient>,
-  categoryId: string | null | undefined,
-): Promise<boolean> {
-  if (!categoryId) return false;
-  const { data } = await db
-    .from("categories")
-    .select("slug")
-    .eq("id", categoryId)
-    .maybeSingle();
-  const slug = typeof data?.slug === "string" ? data.slug : "";
-  return REGIONAL_HINDI_CATEGORY_SLUGS.has(slug);
-}
-
 function dedupeSourceItems(items: GrabbedSourceItem[]): GrabbedSourceItem[] {
   const byUrl = new Map<string, GrabbedSourceItem>();
   for (const item of items) {
@@ -1409,7 +1389,6 @@ async function searchInternetArchiveStreams(
 export async function autoDiscoverSourcesForMovie(
   movieId: string,
   preferredLanguage?: string | null,
-  options?: { forceHindiVariants?: boolean },
 ): Promise<GrabbedSourceItem[]> {
   const db = createAdminClient();
   const { data: movie } = await db
@@ -1421,10 +1400,6 @@ export async function autoDiscoverSourcesForMovie(
     .maybeSingle();
 
   if (!movie) return [];
-
-  const wantsHindiVariants =
-    Boolean(options?.forceHindiVariants) ||
-    (await movieWantsHindiVariants(db, movie.category_id));
 
   await ensureDefaultProvidersInRegistry();
 
@@ -1823,12 +1798,9 @@ export async function autoDiscoverSourcesForMovie(
     ...withDetectedLanguage(validTrailers),
   ];
 
-  const variantLanguages = new Set<string | null>([detectedLanguage]);
-  if (wantsHindiVariants) variantLanguages.add("Hindi");
-
   let discovered = discoveredItems;
-  for (const language of variantLanguages) {
-    discovered = addLanguageVariants(discovered, language);
+  if (detectedLanguage === "Hindi") {
+    discovered = addLanguageVariants(discovered, "Hindi");
   }
 
   return dedupeSourceItems(discovered);
@@ -1888,8 +1860,10 @@ export async function grabAndSaveSourcesFromPage(
   const verifiedItems = verified.filter(
     (item): item is GrabbedSourceItem => Boolean(item),
   );
+  // For explicit page grabs (Hindi section) include all discovered candidates so multi-source pages
+  // like watchonline-movies.com.pk import every embed; verified ones are preferred/deduped first.
   const grabbed = dedupeSourceItems(
-    (verifiedItems.length > 0 ? verifiedItems : candidates).map(tagItem),
+    [...verifiedItems, ...candidates].map(tagItem),
   );
 
   await ensureDefaultProvidersInRegistry();
@@ -2014,17 +1988,18 @@ export async function grabAndSaveMovieSources(
     .maybeSingle();
   const movieTitle = String(movieRow?.title || "");
   const metaLanguage = languageFromMetadata(movieRow?.metadata);
-  const effectiveLanguage = canonicalLanguage(options?.language) || metaLanguage;
+  const requestedLanguage = canonicalLanguage(options?.language);
+  const effectiveLanguage =
+    requestedLanguage || (metaLanguage && metaLanguage !== "Hindi" ? metaLanguage : null);
   const mediaKind = movieMediaKind(movieRow);
   const tmdbId = await resolveMovieTmdbId(movieRow, mediaKind);
-  const wantsHindiVariants = await movieWantsHindiVariants(
-    db,
-    movieRow?.category_id,
-  );
   const addMovieLanguageVariants = (items: GrabbedSourceItem[]) => {
     let out = items;
-    if (effectiveLanguage) out = addLanguageVariants(out, effectiveLanguage);
-    if (wantsHindiVariants) out = addLanguageVariants(out, "Hindi");
+    if (effectiveLanguage === "Hindi") {
+      out = addLanguageVariants(out, "Hindi");
+    } else if (effectiveLanguage) {
+      out = addLanguageVariants(out, effectiveLanguage);
+    }
     return dedupeSourceItems(out);
   };
 
@@ -2051,15 +2026,19 @@ export async function grabAndSaveMovieSources(
     const discovered = await autoDiscoverSourcesForMovie(
       movieId,
       effectiveLanguage,
-      { forceHindiVariants: wantsHindiVariants },
     );
     collected.push(...discovered);
   }
 
+  const isHindiItem = (item: GrabbedSourceItem) => {
+    const lang = canonicalLanguage(item.language) || inferLanguageFromProvider(item);
+    return lang === "Hindi";
+  };
   const byUrl = new Map<string, GrabbedSourceItem>();
   for (const item of collected) {
+    if (isHindiItem(item)) continue;
     if (!byUrl.has(item.url)) {
-      byUrl.set(item.url, item);
+      byUrl.set(item.url, { ...item, language: canonicalLanguage(item.language) || inferLanguageFromProvider(item) });
     }
   }
   const grabbed = Array.from(byUrl.values());

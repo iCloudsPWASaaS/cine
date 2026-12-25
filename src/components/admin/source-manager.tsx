@@ -18,6 +18,7 @@ import {
   deleteMovieSubtitleAction,
   grabHindiMovieSourcesAction,
   grabMovieSourcesAction,
+  // removeDuplicateHindiGlobalSourcesAction,
   setMovieSourceLanguageAction,
   toggleMovieSourceAction,
   toggleMovieSubtitleAction,
@@ -54,13 +55,25 @@ const SUPPORTED_HOSTS = [
   "MP4",
 ];
 
+// function isPlexStreamSource(source: Pick<MovieSource, "url" | "label">): boolean {
+//   try {
+//     const host = new URL(source.url).hostname.toLowerCase();
+//     if (host === "plextream.work" || host.endsWith(".plextream.work")) return true;
+//   } catch {
+//     // fall through to label check
+//   }
+//   return /\bplex\s*stream\b/i.test(source.label || "");
+// }
+
 export function SourceManager({
   movieId,
+  // movieType,
   sources,
   registry,
   subtitles = [],
 }: {
   movieId: string;
+  movieType: "movie" | "series";
   sources: MovieSource[];
   registry: Source[];
   subtitles?: MovieSubtitle[];
@@ -97,6 +110,8 @@ export function SourceManager({
   const hindiSources = sources.filter(
     (source) => canonicalLanguage(source.language) === "Hindi",
   );
+  // const isSeries = movieType === "series";
+  // const nonPlexHindiSources = hindiSources.filter((source) => !isPlexStreamSource(source));
 
   return (
     <section className="admin-card p-5 sm:p-6">
@@ -226,9 +241,23 @@ export function SourceManager({
         </form>
 
         <div className="mt-4 border-t border-emerald-400/15 pt-3">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200/60">
-            Hindi video sources
-          </p>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200/60">
+              Hindi video sources
+            </p>
+            {/* {isSeries && nonPlexHindiSources.length > 0 ? (
+              <form action={removeDuplicateHindiGlobalSourcesAction}>
+                <input type="hidden" name="movie_id" value={movieId} />
+                <SubmitButton
+                  className="btn-danger !px-2.5 !py-1.5 text-[11px]"
+                  pendingText="Removing..."
+                  confirm={`Remove ${nonPlexHindiSources.length} non-PlexStream Hindi source(s) from this web series? Only Hindi sources are affected. PlexStream is kept.`}
+                >
+                  <Trash2 size={12} /> Remove non-PlexStream Hindi sources
+                </SubmitButton>
+              </form>
+            ) : null} */}
+          </div>
           {hindiSources.length === 0 ? (
             <p className="rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-xs text-white/35">
               No Hindi sources yet. Paste a page link above to grab and merge.

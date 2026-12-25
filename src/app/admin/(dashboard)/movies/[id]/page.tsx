@@ -114,6 +114,7 @@ export default async function EditMoviePage({
       <div className="space-y-6">
         <SourceManager
           movieId={movie.id}
+          movieType={movie.type}
           sources={movie.sources}
           registry={registry}
           subtitles={movie.metadata?.subtitles || []}

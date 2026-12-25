@@ -497,6 +497,18 @@ export async function grabHindiMovieSourcesAction(formData: FormData) {
   );
 }
 
+function isPlexStreamSourceRow(row: { url?: unknown; label?: unknown }): boolean {
+  const url = String(row.url || "");
+  const label = String(row.label || "");
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host === "plextream.work" || host.endsWith(".plextream.work")) return true;
+  } catch {
+    // ignore
+  }
+  return /\bplex\s*stream\b/i.test(label);
+}
+
 export async function deleteMovieSourceAction(formData: FormData) {
   await requireAdmin();
   const id = text(formData, "id");
@@ -509,6 +521,50 @@ export async function deleteMovieSourceAction(formData: FormData) {
   if (error) fail(back, error.message);
   revalidateAll();
   done(back, "Source removed.");
+}
+
+export async function removeDuplicateHindiGlobalSourcesAction(formData: FormData) {
+  await requireAdmin();
+  const movieId = text(formData, "movie_id");
+  const back = movieId ? `/admin/movies/${movieId}` : "/admin/movies";
+  if (!movieId) fail(back, "Missing movie id.");
+
+  const db = createAdminClient();
+  const [{ data: movie }, { data, error }] = await Promise.all([
+    db.from("movies").select("type").eq("id", movieId).maybeSingle(),
+    db
+      .from("movie_sources")
+      .select("id, label, url, language")
+      .eq("movie_id", movieId),
+  ]);
+  if (error) fail(back, error.message);
+
+  const isSeries = movie?.type === "series";
+  if (!isSeries) {
+    fail(back, "This action is only available for web series.");
+  }
+
+  const ids = (data || [])
+    .filter((row) => canonicalLanguage(String(row.language || "")) === "Hindi")
+    .filter((row) => !isPlexStreamSourceRow(row))
+    .map((row) => row.id as string)
+    .filter(Boolean);
+
+  if (ids.length === 0) {
+    done(back, "No non-PlexStream Hindi sources to remove.");
+  }
+
+  const { error: deleteError } = await db
+    .from("movie_sources")
+    .delete()
+    .in("id", ids);
+  if (deleteError) fail(back, deleteError.message);
+
+  revalidateAll();
+  done(
+    back,
+    `Removed ${ids.length} non-PlexStream Hindi source${ids.length === 1 ? "" : "s"} from this web series.`,
+  );
 }
 
 export async function toggleMovieSourceAction(formData: FormData) {

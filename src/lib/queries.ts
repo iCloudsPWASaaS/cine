@@ -678,6 +678,9 @@ export async function browseMovies(
   const relevanceSort = filters.sort === "relevance" && Boolean(filters.q);
 
   switch (filters.sort) {
+    case "latest":
+      query = query.order("created_at", { ascending: false });
+      break;
     case "relevance":
       query = query.order("release_date", {
         ascending: false,

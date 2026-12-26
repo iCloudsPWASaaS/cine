@@ -2,8 +2,9 @@ import { SeoLink as Link } from "@/components/seo-link";
 import { Play } from "lucide-react";
 import { MediaImage } from "@/components/site/media-image";
 import { WatchlistButton } from "@/components/site/watchlist-button";
+import { YearBadge } from "@/components/site/year-badge";
 import type { Movie } from "@/lib/types";
-import { cn, formatRating, yearOf } from "@/lib/utils";
+import { cn, formatRating } from "@/lib/utils";
 
 interface MovieCardProps {
   movie: Movie;
@@ -52,9 +53,7 @@ export function MovieCard({
               {movie.title}
             </h3>
             <div className="mt-0.5 flex items-center justify-between gap-2">
-              <span className="shrink-0 text-[10px] font-semibold text-white/70">
-                {yearOf(movie.release_date) || "—"}
-              </span>
+              <YearBadge date={movie.release_date} />
               <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-amber-300">
                 <span className="rounded-[3px] bg-amber-400 px-1 py-px text-[8px] font-black uppercase leading-none text-black">
                   IMDb

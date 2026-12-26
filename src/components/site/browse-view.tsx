@@ -15,6 +15,7 @@ interface BrowseViewProps {
   forcedCast?: string;
   forcedTrending?: boolean;
   actionPath?: string;
+  defaultSort?: string;
   heading?: string;
   description?: string;
   hideFilters?: boolean;
@@ -34,6 +35,7 @@ export async function BrowseView({
   forcedCast,
   forcedTrending,
   actionPath = "/movies",
+  defaultSort = "newest",
   heading,
   description,
   hideFilters = false,
@@ -47,7 +49,7 @@ export async function BrowseView({
   const cast = forcedCast || param(searchParams.cast);
   const upcoming = param(searchParams.upcoming);
   const trending = forcedTrending ? "1" : param(searchParams.trending);
-  const sort = param(searchParams.sort) || (q ? "relevance" : "newest");
+  const sort = param(searchParams.sort) || (q ? "relevance" : defaultSort);
   const page = Math.max(1, Number(param(searchParams.page)) || 1);
 
   const [result, genres, categories] = await Promise.all([
@@ -119,7 +121,7 @@ export async function BrowseView({
     if (cast) params.set("cast", cast);
     if (upcoming) params.set("upcoming", upcoming);
     if (!forcedTrending && trending) params.set("trending", trending);
-    if (sort && sort !== "newest") params.set("sort", sort);
+    if (sort && sort !== defaultSort) params.set("sort", sort);
     if (page > 1) params.set("page", String(page));
     for (const [key, value] of Object.entries(overrides)) {
       if (value) params.set(key, value);
@@ -226,7 +228,7 @@ export async function BrowseView({
         !cast &&
         !upcoming &&
         !trending &&
-        sort === "newest",
+        sort === defaultSort,
     },
     {
       label: "Trending",

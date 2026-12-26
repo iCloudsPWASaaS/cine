@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { Clock3, Play, Trash2, X } from "lucide-react";
 import { MediaImage } from "@/components/site/media-image";
 import { WatchlistButton } from "@/components/site/watchlist-button";
+import { YearBadge } from "@/components/site/year-badge";
 import {
+  backfillReleaseDates,
   clearProgress,
   PROGRESS_EVENT,
   readProgress,
@@ -17,6 +19,37 @@ import {
   type ProgressItem,
 } from "@/lib/local-library";
 import { formatRating, yearOf } from "@/lib/utils";
+
+function useBackfillDates(items: CatalogItem[]) {
+  const missingIds = items
+    .filter((item) => !yearOf(item.release_date))
+    .map((item) => item.id)
+    .join(",");
+
+  useEffect(() => {
+    if (!missingIds) return;
+    let cancelled = false;
+    const slugs = items
+      .filter((item) => !yearOf(item.release_date))
+      .map((item) => item.slug)
+      .filter(Boolean)
+      .slice(0, 50);
+    if (slugs.length === 0) return;
+
+    fetch(`/api/catalog/dates?slugs=${encodeURIComponent(slugs.join(","))}`)
+      .then((res) => (res.ok ? res.json() : { dates: {} }))
+      .then((data) => {
+        if (cancelled) return;
+        backfillReleaseDates(data.dates || {}, "watchlist");
+        backfillReleaseDates(data.dates || {}, "progress");
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missingIds]);
+}
 
 function LocalCard({
   item,
@@ -47,9 +80,7 @@ function LocalCard({
               {item.title}
             </h3>
             <div className="mt-0.5 flex items-center justify-between gap-2">
-              <span className="shrink-0 text-[10px] font-semibold text-white/70">
-                {yearOf(item.release_date) || "—"}
-              </span>
+              <YearBadge date={item.release_date} />
               <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-amber-300">
                 <span className="rounded-[3px] bg-amber-400 px-1 py-px text-[8px] font-black uppercase leading-none text-black">
                   IMDb
@@ -117,6 +148,7 @@ export function ContinueWatchingRow() {
       window.removeEventListener("storage", sync);
     };
   }, []);
+  useBackfillDates(items);
 
   if (items.length === 0) return null;
 
@@ -164,6 +196,7 @@ export function WatchlistRow() {
       window.removeEventListener("storage", sync);
     };
   }, []);
+  useBackfillDates(items);
 
   if (items.length === 0) return null;
 
@@ -204,6 +237,7 @@ export function WatchlistPage() {
       window.removeEventListener("storage", sync);
     };
   }, []);
+  useBackfillDates(items);
 
   return (
     <div className="container-page min-h-screen pb-16 pt-24">
@@ -257,6 +291,7 @@ export function ContinueWatchingPage() {
       window.removeEventListener("storage", sync);
     };
   }, []);
+  useBackfillDates(items);
 
   return (
     <div className="container-page min-h-screen pb-16 pt-24">

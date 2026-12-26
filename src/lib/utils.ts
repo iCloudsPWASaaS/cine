@@ -17,7 +17,8 @@ export function slugify(input: string) {
 
 export function yearOf(date: string | null | undefined) {
   if (!date) return null;
-  return date.slice(0, 4);
+  const match = String(date).match(/\b(?:19|20)\d{2}\b/);
+  return match ? match[0] : null;
 }
 
 export function formatRuntime(minutes: number | null | undefined) {

@@ -146,3 +146,22 @@ export function removeProgress(id: string) {
 export function clearProgress() {
   writeJson(PROGRESS_KEY, [], PROGRESS_EVENT);
 }
+
+export function backfillReleaseDates(
+  lookup: Record<string, string>,
+  kind: "watchlist" | "progress",
+) {
+  const key = kind === "watchlist" ? WATCHLIST_KEY : PROGRESS_KEY;
+  const event = kind === "watchlist" ? WATCHLIST_EVENT : PROGRESS_EVENT;
+  const items = readJson<CatalogItem>(key);
+  let changed = false;
+  const next = items.map((item) => {
+    const date = lookup[item.id] || lookup[item.slug];
+    if (!item.release_date && date) {
+      changed = true;
+      return { ...item, release_date: date };
+    }
+    return item;
+  });
+  if (changed) writeJson(key, next, event);
+}

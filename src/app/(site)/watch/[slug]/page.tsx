@@ -19,6 +19,7 @@ import { MediaImage } from "@/components/site/media-image";
 import { MovieRow } from "@/components/site/movie-row";
 import { Player } from "@/components/site/player";
 import { WatchlistButton } from "@/components/site/watchlist-button";
+import { YearBadge } from "@/components/site/year-badge";
 import {
   getMovieBySlug,
   getRelatedMovies,
@@ -29,7 +30,6 @@ import {
   formatRating,
   formatRuntime,
   mediaLabel,
-  yearOf,
 } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -203,11 +203,7 @@ export default async function WatchPage({ params }: WatchPageProps) {
             ) : null}
 
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-white/60 sm:mt-5 sm:gap-x-5 sm:text-sm">
-              {movie.release_date ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <CalendarDays size={14} /> {yearOf(movie.release_date)}
-                </span>
-              ) : null}
+              <YearBadge date={movie.release_date} variant="detail" />
               {movie.type === "series" && movie.metadata?.seasons ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Tv size={14} /> {movie.metadata.seasons} season

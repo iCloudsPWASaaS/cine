@@ -14,7 +14,6 @@ import {
 import {
   addMovieSourceAction,
   addMovieSubtitleAction,
-  deleteMovieSourceAction,
   deleteMovieSubtitleAction,
   grabHindiMovieSourcesAction,
   grabMovieSourcesAction,
@@ -24,6 +23,7 @@ import {
   toggleMovieSubtitleAction,
 } from "@/app/admin/actions/movies";
 import { SubmitButton } from "@/components/admin/submit-button";
+import { DeleteSourceButton } from "@/components/admin/delete-source-button";
 import { canonicalLanguage, LANGUAGES } from "@/lib/languages";
 import type { MovieSource, MovieSubtitle, Source } from "@/lib/types";
 import { formatSourceLabel, parseSourceEpisode } from "@/lib/utils";
@@ -312,16 +312,7 @@ export function SourceManager({
                           {source.is_active ? "Hide" : "Show"}
                         </SubmitButton>
                       </form>
-                      <form action={deleteMovieSourceAction}>
-                        <input type="hidden" name="id" value={source.id} />
-                        <input type="hidden" name="movie_id" value={movieId} />
-                        <SubmitButton
-                          className="btn-danger !px-2.5 !py-1.5 text-xs"
-                          pendingText="�?�"
-                        >
-                          <Trash2 size={12} />
-                        </SubmitButton>
-                      </form>
+                      <DeleteSourceButton id={source.id} movieId={movieId} iconSize={12} />
                     </div>
                   </div>
                 );
@@ -588,16 +579,7 @@ export function SourceManager({
                     {source.is_active ? "Hide" : "Show"}
                   </SubmitButton>
                 </form>
-                <form action={deleteMovieSourceAction}>
-                  <input type="hidden" name="id" value={source.id} />
-                  <input type="hidden" name="movie_id" value={movieId} />
-                    <SubmitButton
-                      className="btn-danger !px-3 !py-2 text-xs"
-                      pendingText="�?�"
-                    >
-                      <Trash2 size={13} />
-                    </SubmitButton>
-                </form>
+                <DeleteSourceButton id={source.id} movieId={movieId} iconSize={13} />
               </div>
             </div>
           );

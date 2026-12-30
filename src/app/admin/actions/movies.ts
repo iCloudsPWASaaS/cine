@@ -509,12 +509,11 @@ function isPlexStreamSourceRow(row: { url?: unknown; label?: unknown }): boolean
   return /\bplex\s*stream\b/i.test(label);
 }
 
-export async function deleteMovieSourceAction(formData: FormData) {
+export async function deleteMovieSourceAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const id = text(formData, "id");
   const movieId = text(formData, "movie_id");
-  const back = movieId ? `/admin/movies/${movieId}` : "/admin/movies";
-  if (!id) fail(back, "Missing source id.");
+  if (!id) return;
 
   const db = createAdminClient();
   const { data, error } = await db
@@ -522,8 +521,9 @@ export async function deleteMovieSourceAction(formData: FormData) {
     .delete()
     .eq("id", id)
     .select("id");
-  if (error) fail(back, error.message);
-  if (!data || data.length === 0) fail(back, "Source not found.");
+  if (error || !data || data.length === 0) return;
+
+  const back = movieId ? `/admin/movies/${movieId}` : "/admin/movies";
   revalidatePath(back);
   revalidatePath("/", "layout");
   revalidatePath("/movies");
@@ -537,7 +537,6 @@ export async function deleteMovieSourceAction(formData: FormData) {
       .maybeSingle();
     if (movie?.slug) revalidatePath(`/watch/${movie.slug}`);
   }
-  done(back, "Source removed.");
 }
 
 export async function removeDuplicateHindiGlobalSourcesAction(formData: FormData) {

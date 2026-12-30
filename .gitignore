@@ -32,3 +32,12 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
+
+.vercel
+.env*
+
+# cloudflare / opennext
+/.open-next/
+/.wrangler/
+/.dev.vars
+/cloudflare-env.d.ts

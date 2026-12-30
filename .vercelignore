@@ -1,0 +1,10 @@
+.env
+.env*.local
+cinewood-schema-data.sql
+backup-storage.ps1
+extra.txt
+date
+temp
+storage
+supabase/.temp
+scripts

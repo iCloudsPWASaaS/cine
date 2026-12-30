@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { Pool, types } from "pg";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 types.setTypeParser(1082, (value: string) => value);
 
@@ -21,22 +23,78 @@ function requireEnv(name: string): string {
   return value.trim();
 }
 
-function getPool(): PgPool {
+function isCloudflareWorker(): boolean {
+  return (
+    typeof navigator !== "undefined" &&
+    navigator.userAgent === "Cloudflare-Workers"
+  );
+}
+
+function createPool(
+  raw: string,
+  options: { max: number; maxUses?: number; useSsl: boolean },
+): PgPool {
+  const url = new URL(raw);
+  const sslMode = (url.searchParams.get("sslmode") || "").toLowerCase();
+  url.searchParams.delete("sslmode");
+  url.searchParams.delete("ssl");
+  const useSsl =
+    options.useSsl && Boolean(sslMode && sslMode !== "disable");
+  const pool = new Pool({
+    connectionString: url.toString(),
+    ssl: useSsl ? { rejectUnauthorized: false } : false,
+    max: options.max,
+    min: 0,
+    maxUses: options.maxUses,
+    idleTimeoutMillis: options.maxUses ? 5000 : 10000,
+    connectionTimeoutMillis: 15000,
+    allowExitOnIdle: true,
+  });
+  (
+    pool as unknown as {
+      on?: (event: string, listener: (err: unknown) => void) => void;
+    }
+  ).on?.("error", () => {});
+  return pool;
+}
+
+function getLocalPool(): PgPool {
   if (!globalState.__cinewoodPgPool) {
-    const raw = requireEnv("DATABASE_URL");
-    const url = new URL(raw);
-    const sslMode = (url.searchParams.get("sslmode") || "").toLowerCase();
-    url.searchParams.delete("sslmode");
-    url.searchParams.delete("ssl");
-    const useSsl = Boolean(sslMode && sslMode !== "disable");
-    globalState.__cinewoodPgPool = new Pool({
-      connectionString: url.toString(),
-      ssl: useSsl ? { rejectUnauthorized: false } : undefined,
-      max: 10,
+    globalState.__cinewoodPgPool = createPool(requireEnv("DATABASE_URL"), {
+      max: Number(process.env.PGPOOL_MAX || (process.env.VERCEL ? 2 : 10)),
+      useSsl: true,
     });
   }
   return globalState.__cinewoodPgPool;
 }
+
+async function createRequestPool(): Promise<PgPool> {
+  if (isCloudflareWorker()) {
+    try {
+      const { env } = await getCloudflareContext({ async: true });
+      const hyperdrive = (env as Record<string, unknown>).HYPERDRIVE as
+        | { connectionString?: string }
+        | undefined;
+      if (hyperdrive?.connectionString) {
+        return createPool(hyperdrive.connectionString, {
+          max: Number(process.env.PGPOOL_MAX || 4),
+          maxUses: 1,
+          useSsl: false,
+        });
+      }
+    } catch {
+      // Fall back to a per-request direct connection if Hyperdrive context is unavailable.
+    }
+    return createPool(requireEnv("DATABASE_URL"), {
+      max: Number(process.env.PGPOOL_MAX || 4),
+      maxUses: 1,
+      useSsl: true,
+    });
+  }
+  return getLocalPool();
+}
+
+const getPool = cache(createRequestPool);
 
 function schemaName(): string {
   return (process.env.DB_SCHEMA || "cinewood").replace(/[^A-Za-z0-9_]/g, "") || "cinewood";
@@ -432,7 +490,7 @@ class PgQueryBuilder {
       params.push(value);
       return `$${params.length}`;
     };
-    const result = await getPool().query(
+    const result = await (await getPool()).query(
       `SELECT COUNT(*)::int AS count FROM ${tableRef(this.table)}${this.whereClause(push)}`,
       params,
     );
@@ -448,7 +506,7 @@ class PgQueryBuilder {
         new Set(rows.map((row) => row.category_id).filter(Boolean)),
       );
       if (ids.length) {
-        const result = await getPool().query(
+        const result = await (await getPool()).query(
           `SELECT ${selectColumns(parsed.categoryFields)} FROM ${tableRef("categories")} WHERE id = ANY($1::uuid[])`,
           [ids],
         );
@@ -462,7 +520,7 @@ class PgQueryBuilder {
     if (parsed.genreFields) {
       const ids = Array.from(new Set(rows.map((row) => row.id).filter(Boolean)));
       if (ids.length) {
-        const result = await getPool().query(
+        const result = await (await getPool()).query(
           `SELECT mg.movie_id, to_jsonb(g) AS genres
            FROM ${tableRef("movie_genres")} mg
            LEFT JOIN ${tableRef("genres")} g ON g.id = mg.genre_id
@@ -513,7 +571,7 @@ class PgQueryBuilder {
           queryParams.push(this.rowOffset);
           sql += ` OFFSET $${queryParams.length}`;
         }
-        const result = await getPool().query(sql, queryParams);
+        const result = await (await getPool()).query(sql, queryParams);
         return {
           data: normalizeResultRows(await this.attachRelations(result.rows)),
           error: null,
@@ -551,10 +609,10 @@ class PgQueryBuilder {
         }
         if (this.selectExpression !== "*" || operation === "upsert") {
           sql += ` RETURNING ${returning}`;
-          const result = await getPool().query(sql, params);
+          const result = await (await getPool()).query(sql, params);
           return { data: normalizeResultRows(result.rows), error: null, count: null };
         }
-        await getPool().query(sql, params);
+        await (await getPool()).query(sql, params);
         return { data: [], error: null, count: null };
       }
 
@@ -571,20 +629,20 @@ class PgQueryBuilder {
         let sql = `UPDATE ${tableRef(this.table)} SET ${assignments}${where}`;
         if (this.selectExpression !== "*") {
           sql += ` RETURNING ${returning}`;
-          const result = await getPool().query(sql, params);
+          const result = await (await getPool()).query(sql, params);
           return { data: normalizeResultRows(result.rows), error: null, count: null };
         }
-        await getPool().query(sql, params);
+        await (await getPool()).query(sql, params);
         return { data: [], error: null, count: null };
       }
 
       let sql = `DELETE FROM ${tableRef(this.table)}${where}`;
       if (this.selectExpression !== "*") {
         sql += ` RETURNING ${returning}`;
-        const result = await getPool().query(sql, params);
+        const result = await (await getPool()).query(sql, params);
         return { data: normalizeResultRows(result.rows), error: null, count: null };
       }
-      await getPool().query(sql, params);
+      await (await getPool()).query(sql, params);
       return { data: [], error: null, count: null };
     } catch (error) {
       return { data: null, error: toError(error), count: null };
@@ -600,7 +658,7 @@ export function createAdminClient() {
     async rpc(name: string, args: Record<string, unknown>) {
       try {
         if (name === "increment_movie_views") {
-          await getPool().query(
+          await (await getPool()).query(
             `SELECT ${ident(schemaName())}.increment_movie_views($1)`,
             [args.movie_slug],
           );

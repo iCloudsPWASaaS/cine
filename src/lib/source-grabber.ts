@@ -1,5 +1,3 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import {
   canonicalLanguage,
   detectLanguageFromText,
@@ -19,8 +17,6 @@ import {
   upgradeLegacyGatewayUrl,
   type DetectedProvider,
 } from "@/lib/utils";
-
-const execFileAsync = promisify(execFile);
 
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -777,7 +773,11 @@ export async function verifySourcePlayable(
 }
 
 async function tryYtDlp(targetUrl: string): Promise<GrabbedSourceItem[]> {
+  if (process.env.CF_WORKER === "1") return [];
   try {
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    const execFileAsync = promisify(execFile);
     const { stdout } = await execFileAsync(
       "yt-dlp",
       ["-J", "--no-playlist", "--no-warnings", targetUrl],

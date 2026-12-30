@@ -517,9 +517,26 @@ export async function deleteMovieSourceAction(formData: FormData) {
   if (!id) fail(back, "Missing source id.");
 
   const db = createAdminClient();
-  const { error } = await db.from("movie_sources").delete().eq("id", id);
+  const { data, error } = await db
+    .from("movie_sources")
+    .delete()
+    .eq("id", id)
+    .select("id");
   if (error) fail(back, error.message);
-  revalidateAll();
+  if (!data || data.length === 0) fail(back, "Source not found.");
+  revalidatePath(back);
+  revalidatePath("/", "layout");
+  revalidatePath("/movies");
+  revalidatePath("/series");
+  revalidatePath("/genres");
+  if (movieId) {
+    const { data: movie } = await db
+      .from("movies")
+      .select("slug")
+      .eq("id", movieId)
+      .maybeSingle();
+    if (movie?.slug) revalidatePath(`/watch/${movie.slug}`);
+  }
   done(back, "Source removed.");
 }
 

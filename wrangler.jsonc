@@ -1,0 +1,44 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "cinewood",
+	"account_id": "7a7da6bb390a6c2a956834a865279362",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-12-29",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"workers_dev": true,
+	"routes": [
+		{ "pattern": "cinewood.co.uk", "custom_domain": true },
+		{ "pattern": "www.cinewood.co.uk", "custom_domain": true }
+	],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "cinewood"
+		}
+	],
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "1a94eff0df244a2bb3a1c43bc3d84101"
+		}
+	],
+	"vars": {
+		"CF_WORKER": "1",
+		"NEXT_PUBLIC_SITE_URL": "https://cinewood.co.uk",
+		"DB_SCHEMA": "cinewood",
+		"PGPOOL_MAX": "2",
+		"TMDB_REGION": "UK",
+		"S3_ENDPOINT": "https://s3.cinewood.co.uk",
+		"S3_REGION": "us-east-1",
+		"S3_BUCKET": "cinewood",
+		"S3_PUBLIC_URL": "https://s3.cinewood.co.uk/cinewood",
+		"S3_FORCE_PATH_STYLE": "true"
+	},
+	"observability": {
+		"enabled": true
+	}
+}

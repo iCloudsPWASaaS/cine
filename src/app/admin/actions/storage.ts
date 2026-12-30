@@ -1,7 +1,5 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { requireAdmin } from "@/lib/auth";
@@ -55,15 +53,20 @@ export async function uploadImageAction(
   const extension =
     file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") ||
     "jpg";
-  const key = `${folder}/${randomUUID()}.${extension}`;
+  const key = `${folder}/${crypto.randomUUID()}.${extension}`;
   const buffer = Buffer.from(await file.arrayBuffer());
 
   try {
     const storageDir = process.env.STORAGE_DIR;
-    if (storageDir) {
-      const target = path.resolve(storageDir, key);
-      await mkdir(path.dirname(target), { recursive: true });
-      await writeFile(target, buffer);
+    if (storageDir && !process.env.VERCEL && process.env.CF_WORKER !== "1") {
+      try {
+        const { mkdir, writeFile } = await import("node:fs/promises");
+        const target = path.resolve(storageDir, key);
+        await mkdir(path.dirname(target), { recursive: true });
+        await writeFile(target, buffer);
+      } catch {
+        // Local mirror is best-effort; S3 is the source of truth.
+      }
     }
 
     await s3Client().send(

@@ -10,15 +10,14 @@ import {
   Film,
   Globe2,
   Languages,
-  Play,
   ShieldCheck,
   Star,
   Tv,
 } from "lucide-react";
 import { MediaImage } from "@/components/site/media-image";
+import { CastRow } from "@/components/site/cast-row";
 import { MovieRow } from "@/components/site/movie-row";
 import { Player } from "@/components/site/player";
-import { WatchlistButton } from "@/components/site/watchlist-button";
 import { YearBadge } from "@/components/site/year-badge";
 import {
   getMovieBySlug,
@@ -102,13 +101,6 @@ export default async function WatchPage({ params }: WatchPageProps) {
     getRelatedMovies(movie),
     getSiteSettings(),
   ]);
-
-  const seoKeywords = Array.isArray(movie.metadata?.keywords)
-    ? movie.metadata.keywords.filter(Boolean)
-    : [];
-  const seoHashtags = Array.isArray(movie.metadata?.hashtags)
-    ? movie.metadata.hashtags.filter(Boolean)
-    : [];
 
   const cast = (movie.metadata?.cast || []).filter((person) => person.id);
   const rating = formatRating(movie.vote_average);
@@ -240,7 +232,7 @@ export default async function WatchPage({ params }: WatchPageProps) {
               {movie.overview}
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
+            {/* <div className="mt-6 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
               <Link href="#player" className="flix-btn !px-6 !py-3">
                 <Play size={16} fill="currentColor" /> Watch Now
               </Link>
@@ -264,7 +256,7 @@ export default async function WatchPage({ params }: WatchPageProps) {
                 }}
                 className="!static !h-10 !w-10 !opacity-100 !rounded-lg"
               />
-            </div>
+            </div> */}
           </div>
         </div>
       </div>
@@ -287,7 +279,7 @@ export default async function WatchPage({ params }: WatchPageProps) {
             />
           </div>
 
-          <section id="about" className="card mt-6 scroll-mt-20 p-5 sm:mt-8 sm:p-8">
+          {/* <section id="about" className="card mt-6 scroll-mt-20 p-5 sm:mt-8 sm:p-8">
             <h2 className="display text-2xl tracking-[0.04em] sm:text-3xl">
               About the film
             </h2>
@@ -341,46 +333,9 @@ export default async function WatchPage({ params }: WatchPageProps) {
                 ) : null}
               </div>
             ) : null}
+          </section> */}
 
-          </section>
-
-          {cast.length > 0 ? (
-            <section className="mt-8">
-              <h2 className="display text-3xl tracking-[0.04em]">Cast</h2>
-              <div className="cast-scrollbar mt-4 flex gap-3 overflow-x-auto pb-2">
-                {cast.map((person) => (
-                  <Link
-                    key={person.id}
-                    href={`/actor/${person.id}`}
-                    title={`Movies with ${person.name}`}
-                    className="w-[105px] shrink-0 rounded-2xl border border-white/10 bg-white/[0.03] p-2 transition hover:border-brand/50 hover:bg-brand/10"
-                  >
-                    <MediaImage
-                      src={
-                        person.profile_path
-                          ? `https://image.tmdb.org/t/p/w185${person.profile_path}`
-                          : null
-                      }
-                      alt={person.name}
-                      title={person.name}
-                      width={185}
-                      height={278}
-                      sizes="105px"
-                      className="aspect-[2/3] w-full rounded-xl object-cover"
-                    />
-                    <p className="mt-2 truncate text-xs font-bold text-white/80">
-                      {person.name}
-                    </p>
-                    {person.character ? (
-                      <p className="mt-0.5 truncate text-[10px] text-white/35">
-                        {person.character}
-                      </p>
-                    ) : null}
-                  </Link>
-                ))}
-              </div>
-            </section>
-          ) : null}
+          {cast.length > 0 ? <CastRow cast={cast} /> : null}
         </div>
 
         <aside className="space-y-5">
